@@ -254,11 +254,36 @@
     $('navAdmin').hidden = !adm;
   }
   atualizarAdmin();
+
+  /* "Jogar" fica apagado enquanto ninguém fez login, para o destaque ficar só no botão Login.
+     Logado = o botão Login mostra o nome (classe com-nome). A tela inicial troca essa classe
+     sozinha, então observamos o botão em vez de depender de quem chamou o quê. */
+  var linkJogar = menu.querySelector('.nav-jogar');
+  function atualizarJogar(logado) {
+    linkJogar.classList.toggle('sem-login', !logado);
+    linkJogar.title = logado ? '' : 'Faça login para jogar';
+  }
+  /* sem login, "Jogar" leva para o login: na tela inicial a própria página abre a janela;
+     nas outras, vai para a inicial com #jogar (ela abre o login e, depois de entrar, manda para o jogo) */
+  linkJogar.addEventListener('click', function (e) {
+    if (!linkJogar.classList.contains('sem-login')) return;
+    e.preventDefault(); som();
+    if (ehInicio) document.dispatchEvent(new CustomEvent('cabecalho:jogar-sem-login'));
+    else location.href = 'tela-princ.html#jogar';
+  });
+  // começa apagado; acende quando a sessão é confirmada (nas outras telas, logo abaixo em mostrarUsuario)
+  atualizarJogar(false);
+  if (window.MutationObserver) {
+    new MutationObserver(function () { atualizarJogar(btnLogin.classList.contains('com-nome')); })
+      .observe(btnLogin, { attributes: true, attributeFilter: ['class'] });
+  }
+
   function mostrarUsuario(u) {
     var nome = u && u.usuario;
     btnLogin.textContent = nome || 'Login';
     btnLogin.classList.toggle('com-nome', !!nome);
     btnLogin.title = nome ? nome + ' · ir para o início' : 'Entrar ou criar conta';
+    atualizarJogar(!!nome);
     atualizarAdmin();
   }
   if (!ehInicio) {
