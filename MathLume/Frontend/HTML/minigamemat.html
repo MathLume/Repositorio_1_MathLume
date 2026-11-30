@@ -76,6 +76,7 @@
       <div class="hud-pill hud-lives"><span class="t-esp t-nohal t-noflo t-nocid">❤️ </span><span class="t-hal t-flo t-cid" hidden></span><span id="lives">3</span></div>
       <div class="hud-pill hud-combo" id="comboPill"><span class="t-esp t-nohal t-noflo t-nocid">🔥 Combo </span><span class="t-hal" hidden>🦇 Combo </span><span class="t-flo" hidden>🌿 Combo </span><span class="t-cid" hidden>🚨 Combo </span><span class="t-oce">🔥 ×</span><span id="combo">0</span></div>
       <div class="hud-pill hud-level"><span class="t-esp">Nível </span><span class="t-oce">Nv </span><span id="level">1</span></div>
+      <div class="hud-pill hud-progresso hidden" id="progressoPill" title="Blocos de cálculo acertados / total do modo finito">🏁 <span id="progresso">0/0</span></div>
       <div class="boost-row">
         <div class="hud-pill boost hidden" id="pillDobro">✨ ×2 <span id="dobroTempo">60</span>s</div>
         <div class="hud-pill boost hidden" id="pillChance">🛟 Segunda chance</div>
@@ -207,7 +208,9 @@
   document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>selectMode(b.dataset.mode)));
   document.querySelectorAll("[data-difficulty]").forEach(b=>b.addEventListener("click",()=>selectDifficulty(b.dataset.difficulty)));
   document.querySelectorAll("[data-setting-difficulty]").forEach(b=>b.addEventListener("click",()=>selectDifficulty(b.dataset.settingDifficulty,true)));
-  function updateHud(){$("score").textContent=score;if(OCE)$("lives").innerHTML=Array.from({length:Math.max(startLives,lives)},(_,i)=>`<i class="${i<lives?"on":"off"}">♥</i>`).join("");else if(HAL||FLO||CID)$("lives").textContent=lives>0?TXT.vida.repeat(lives):"💀";else $("lives").textContent=lives;$("combo").textContent=combo;if(OCE)$("comboPill").classList.toggle("hidden",combo<2);$("level").textContent=level;}
+  function updateHud(){$("score").textContent=score;if(OCE)$("lives").innerHTML=Array.from({length:Math.max(startLives,lives)},(_,i)=>`<i class="${i<lives?"on":"off"}">♥</i>`).join("");else if(HAL||FLO||CID)$("lives").textContent=lives>0?TXT.vida.repeat(lives):"💀";else $("lives").textContent=lives;$("combo").textContent=combo;if(OCE)$("comboPill").classList.toggle("hidden",combo<2);$("level").textContent=level;atualizarProgresso();}
+  /* Modo finito: quantos blocos de cálculo o jogador acertou / total da partida (erros não sobem a contagem) */
+  function atualizarProgresso(){const fin=mode==="finito";$("progressoPill").classList.toggle("hidden",!fin);if(!fin)return;const total=config[difficulty].count;$("progresso").textContent=`${Math.min(total,totalCorrect)}/${total}`;}
   function resetStats(){floReset();cidReset();erros=0;inicioPartida=0;score=0;lives=3;combo=0;maxCombo=0;level=1;totalCorrect=0;spawned=0;meteorId=0;gameOver=false;gameWon=false;liveMeteors.clear();$("meteorsLayer").innerHTML="";$("explosionsLayer").innerHTML="";$("answerInput").value="";$("feedback").textContent="";updateHud();}
   /* ===== Personalização + boosters (dados vêm de mathlume-dados.js) ===== */
   const CENARIOS={
