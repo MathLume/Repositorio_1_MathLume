@@ -111,6 +111,20 @@ html { scroll-padding-top: 96px; }
   color: #fff; transform: translateY(-1px) scale(1.08);
   box-shadow: 0 0 14px rgba(147, 51, 234, .95), 0 0 36px rgba(168, 85, 247, .7), 0 0 60px rgba(192, 132, 252, .4), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
+/* sem login: "Jogar" fica apagado (sem brilho nem animação) para o olho ir direto ao botão Login.
+   Continua clicável — dá para jogar como visitante. */
+.menu a.nav-jogar.sem-login {
+  color: rgba(233, 213, 255, .55); font-weight: 600; text-shadow: none;
+  border-color: rgba(192, 132, 252, .22);
+  background: rgba(168, 85, 247, .08);
+  box-shadow: none; animation: none;
+}
+.menu a.nav-jogar.sem-login::before { display: none; }
+.menu a.nav-jogar.sem-login .ic { filter: none; opacity: .7; }
+.menu a.nav-jogar.sem-login:hover, .menu a.nav-jogar.sem-login:focus-visible {
+  color: rgba(243, 232, 255, .85); transform: translateY(-1px);
+  background: rgba(168, 85, 247, .16); box-shadow: none;
+}
 @keyframes jogarFluxo {
   from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0% 50%; }
   to   { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 14px 0, 100% 50%; }

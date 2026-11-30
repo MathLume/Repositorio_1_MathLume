@@ -427,7 +427,17 @@
     }
     document.addEventListener('cabecalho:painel', function (e) { if (e.detail.aberto) toggleUserMenu(false); });
 
-    function showLogin(open) { loginModal.classList.toggle('open', open); }
+    // irJogarDepois: a janela foi aberta pelo "Jogar" sem login → depois de entrar, vai para o jogo
+    var irJogarDepois = false;
+    function showLogin(open) {
+      loginModal.classList.toggle('open', open);
+      if (!open) irJogarDepois = false;
+    }
+    function irParaJogoSePedido() {
+      if (!irJogarDepois) return false;
+      location.href = 'minigamemat.html';
+      return true;
+    }
 
     function showView(name) {
       document.querySelectorAll('.auth-view').forEach(function (v) { v.classList.remove('active'); });
@@ -516,7 +526,7 @@
         dica('dicaUser', '', ''); dica('dicaEmail', '', '');
         suUser.classList.remove('campo-bom'); suEmail.classList.remove('campo-bom');
         entrouComo(u);
-        if (voltarSeVeioDeOutraTela()) return;
+        if (irParaJogoSePedido() || voltarSeVeioDeOutraTela()) return;
         showLogin(false);
         showView('login');
       }, function (err) {
@@ -588,13 +598,29 @@
       MathLumeAPI.entrar(document.getElementById('lgEmail').value.trim(), document.getElementById('lgPass').value).then(function (u) {
         document.getElementById('loginForm').reset();
         entrouComo(u);
-        if (voltarSeVeioDeOutraTela()) return;
+        if (irParaJogoSePedido() || voltarSeVeioDeOutraTela()) return;
         showLogin(false);
       }, function (err) { mostrarErro('erroLogin', err.message); });
     });
+    function abrirLoginParaJogar() {
+      togglePanel(false);
+      showView('login');
+      showLogin(true);
+      irJogarDepois = true;
+    }
+    document.addEventListener('cabecalho:jogar-sem-login', abrirLoginParaJogar);
+    // veio de outra tela pelo "Jogar" sem login (tela-princ.html#jogar)
+    var veioDoJogar = location.hash === '#jogar';
+    if (veioDoJogar) history.replaceState(null, '', location.pathname + location.search);
     // se já havia sessão guardada, entra direto
     MathLumeAPI.restaurar().then(function (u) {
-      if (u) { entrouComo(u); if (params.get('entrar')) voltarSeVeioDeOutraTela(); return; }
+      if (u) {
+        entrouComo(u);
+        if (veioDoJogar) location.href = 'minigamemat.html';          // veio do "Jogar" (#94)
+        else if (params.get('entrar')) voltarSeVeioDeOutraTela();      // veio da loja (#96)
+        return;
+      }
+      if (veioDoJogar) { abrirLoginParaJogar(); return; }
       var v = params.get('entrar');
       if (v === 'login' || v === 'criar') { showView(v); showLogin(true); }
     });
