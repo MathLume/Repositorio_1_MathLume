@@ -14,6 +14,7 @@ const crypto = require('crypto');
 
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
+const PRECOS_LOJA = require('./precos-loja');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -214,10 +215,41 @@ rota('GET', '/api/me/carreira', async (req) => {
   return { usuario: publico(u), resumo, partidas, posicao: i >= 0 ? i + 1 : null, totalJogadores: todos.length };
 });
 
+/* ----- Lumes e loja (só para quem está logado) ----- */
+rota('GET', '/api/me/lumes', async (req) => {
+  const u = await exigeLogin(req);
+  return { lumes: await banco.saldoLumes(u.id) };
+});
+
+// O navegador manda só { categoria, id }; o preço vem de precos-loja.js.
+rota('POST', '/api/loja/comprar', async (req) => {
+  const u = await exigeLogin(req);
+  limitar('loja:' + u.id, 30, 60000);
+  const b = await lerCorpo(req);
+  const categoria = String(b.categoria || ''), id = String(b.id || '');
+  const tabela = Object.prototype.hasOwnProperty.call(PRECOS_LOJA, categoria) ? PRECOS_LOJA[categoria] : null;
+  if (!tabela || !Object.prototype.hasOwnProperty.call(tabela, id)) throw new ErroHttp(400, 'Item não encontrado.');
+  const preco = tabela[id];
+  if (preco <= 0) return { ok: true, lumes: await banco.saldoLumes(u.id) }; // item grátis
+  const lumes = await banco.gastarLumes(u.id, preco);
+  if (lumes === null) throw new ErroHttp(400, 'Lumes insuficientes para esta compra.');
+  return { ok: true, lumes };
+});
+
 /* ----- administração ----- */
 rota('GET', '/api/admin/usuarios', async (req) => {
   await exigeAdmin(req);
   return { usuarios: await banco.listarUsuariosAdmin() };
+});
+
+// Adiciona (quantidade > 0) ou retira (quantidade < 0) Lumes de um usuário.
+rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
+  await exigeAdmin(req);
+  const qtd = Number((await lerCorpo(req)).quantidade);
+  if (!Number.isInteger(qtd) || qtd === 0 || Math.abs(qtd) > 1000000) throw new ErroHttp(400, 'Informe uma quantidade inteira diferente de zero (até 1.000.000).');
+  const lumes = await banco.ajustarLumes(id, qtd);
+  if (lumes === null) throw new ErroHttp(404, 'Usuário não encontrado.');
+  return { ok: true, lumes };
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {

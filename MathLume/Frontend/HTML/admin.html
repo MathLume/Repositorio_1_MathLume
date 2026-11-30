@@ -17,7 +17,7 @@
   <header class="page-head container">
     <span class="badge">🛡️ Administração</span>
     <h1>Painel do <span class="grad">ADM</span></h1>
-    <p>Cadastre outros administradores e gerencie usuários e pontuações.</p>
+    <p>Cadastre outros administradores e gerencie usuários, pontuações e Lumes.</p>
   </header>
 
   <main class="container" style="padding-bottom:72px">
@@ -39,7 +39,8 @@
       <section class="painel">
         <h2>Usuários cadastrados</h2>
         <p id="resumo"></p>
-        <div class="rolagem"><table class="usuarios"><thead><tr><th>ID</th><th>Usuário</th><th>E-mail</th><th>Papel</th><th>Partidas</th><th>Melhor</th><th>Ações</th></tr></thead><tbody id="corpo"></tbody></table></div>
+        <p>🪙 <b>Lumes:</b> digite a quantidade e clique em <b>+</b> para adicionar ou <b>−</b> para retirar (ex.: depois de conferir um comprovante de PIX). O saldo nunca fica abaixo de 0.</p>
+        <table class="usuarios"><thead><tr><th>Usuário</th><th>Papel</th><th class="num">Partidas</th><th class="num">Melhor</th><th>Lumes</th><th>Ações</th></tr></thead><tbody id="corpo"></tbody></table>
         <div class="msg" id="msgLista" hidden></div>
       </section>
 
@@ -72,9 +73,15 @@
           $('resumo').textContent = d.usuarios.length + (d.usuarios.length === 1 ? ' usuário' : ' usuários') + ' no total.';
           $('corpo').innerHTML = d.usuarios.map(function (u) {
             var meu = eu && eu.id === u.id;
-            return '<tr><td>' + u.id + '</td><td>' + esc(u.usuario) + (meu ? ' <span class="tag-voce">você</span>' : '') + '</td><td>' + esc(u.email) + '</td>' +
-              '<td><span class="papel ' + u.papel + '">' + (u.papel === 'admin' ? 'ADM' : 'Usuário') + '</span></td><td>' + u.partidas + '</td><td>' + u.melhor + '</td>' +
-              '<td><div class="acoes"><button class="mini" data-zerar="' + u.id + '" type="button">Zerar pontos</button>' +
+            return '<tr><td class="quem"><div class="nome">' + esc(u.usuario) + (meu ? ' <span class="tag-voce">você</span>' : '') + '</div>' +
+              '<div class="email">' + esc(u.email) + ' <span class="id">#' + u.id + '</span></div></td>' +
+              '<td data-rotulo="Papel"><span class="papel ' + u.papel + '">' + (u.papel === 'admin' ? 'ADM' : 'Usuário') + '</span></td>' +
+              '<td class="num" data-rotulo="Partidas">' + u.partidas + '</td><td class="num" data-rotulo="Melhor">' + u.melhor + '</td>' +
+              '<td data-rotulo="Lumes"><div class="lumes-ajuste"><span class="saldo-lumes">🪙 ' + Number(u.lumes || 0).toLocaleString('pt-BR') + '</span>' +
+                '<div class="lumes-ctrl"><input type="number" min="1" step="1" placeholder="qtd" aria-label="Quantidade de Lumes para ' + esc(u.usuario) + '" data-qtd="' + u.id + '">' +
+                '<button class="mini mais" type="button" title="Adicionar Lumes" data-lumes="' + u.id + '" data-sinal="1" data-nome="' + esc(u.usuario) + '">+</button>' +
+                '<button class="mini perigo" type="button" title="Retirar Lumes" data-lumes="' + u.id + '" data-sinal="-1" data-nome="' + esc(u.usuario) + '">−</button></div></div></td>' +
+              '<td data-rotulo="Ações"><div class="acoes"><button class="mini" data-zerar="' + u.id + '" type="button">Zerar pontos</button>' +
               (meu ? '' : '<button class="mini perigo" data-excluir="' + u.id + '" data-nome="' + esc(u.usuario) + '" type="button">Excluir</button>') + '</div></td></tr>';
           }).join('');
         }, function (e) { msg('msgLista', 'erro', e.message); });
@@ -91,7 +98,19 @@
       });
 
       $('corpo').addEventListener('click', function (e) {
-        var z = e.target.closest('[data-zerar]'), x = e.target.closest('[data-excluir]');
+        var z = e.target.closest('[data-zerar]'), x = e.target.closest('[data-excluir]'), l = e.target.closest('[data-lumes]');
+        if (l) {
+          var campo = document.querySelector('[data-qtd="' + l.dataset.lumes + '"]');
+          var qtd = Number(campo.value);
+          if (!Number.isInteger(qtd) || qtd <= 0) { msg('msgLista', 'erro', 'Digite uma quantidade inteira maior que zero.'); campo.focus(); return; }
+          var adicionar = l.dataset.sinal === '1';
+          if (!confirm((adicionar ? 'Adicionar ' : 'Retirar ') + qtd.toLocaleString('pt-BR') + ' Lumes ' + (adicionar ? 'para' : 'de') + ' "' + l.dataset.nome + '"?')) return;
+          API.admin.ajustarLumes(l.dataset.lumes, adicionar ? qtd : -qtd).then(function (d) {
+            msg('msgLista', 'ok', '✓ Lumes ' + (adicionar ? 'adicionados' : 'retirados') + '. Novo saldo de "' + l.dataset.nome + '": ' + d.lumes.toLocaleString('pt-BR') + ' Lumes.');
+            carregar();
+          }, function (err) { msg('msgLista', 'erro', err.message); });
+          return;
+        }
         if (z && confirm('Zerar todas as pontuações deste usuário?')) {
           API.admin.zerarPontosUsuario(z.dataset.zerar).then(function () { msg('msgLista', 'ok', 'Pontuações zeradas.'); carregar(); }, function (err) { msg('msgLista', 'erro', err.message); });
         } else if (x && confirm('Excluir o usuário "' + x.dataset.nome + '" e todas as pontuações dele?')) {

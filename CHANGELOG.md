@@ -2,6 +2,45 @@
 
 Site: https://mathlume.vercel.app/HTML/tela-princ.html
 
+## v1.3 — 30/11/2026 · prévia da loja e Lumes no banco (issue #96)
+
+**Loja só para quem tem conta**
+- Sem login, a loja vira uma **prévia**: dá para ver tudo, mas qualquer botão de compra
+  (tema, bloco, explosão, booster ou pacote de Lumes) abre o aviso "Entre para comprar",
+  com os botões **Entrar** e **Criar conta**.
+- Esses botões abrem a janela de login/cadastro da tela inicial (`tela-princ.html?entrar=login|criar`)
+  e, depois de entrar, levam a pessoa de volta para a loja (`&voltar=loja.html`).
+- O bloqueio também vale no servidor: comprar sem login devolve 401.
+
+**Saldo de Lumes no banco de dados**
+- Nova coluna `usuarios.lumes` (criada sozinha ao ligar o servidor, sem apagar nada).
+- **Contas novas começam com 250 Lumes** (antes eram 1000).
+- Contas que já existiam recebem 1000 Lumes, o saldo inicial que tinham antes.
+- Toda compra passa pelo servidor (`POST /api/loja/comprar`), que confere o preço em
+  `Backend/precos-loja.js` e desconta o saldo. O preço enviado pelo navegador é ignorado.
+- O saldo que ficava no `localStorage` do navegador deixa de ser usado.
+- Itens comprados/equipados e boosters **continuam no navegador** (próxima tarefa).
+
+**Painel do ADM**
+- Nova coluna **Lumes** na lista de usuários, com campo de quantidade e botões **+** (adicionar)
+  e **−** (retirar). O saldo nunca fica abaixo de 0.
+- Rota `POST /api/admin/usuarios/:id/lumes` (só ADM).
+
+**Compra de Lumes por PIX**
+- Ao tentar comprar um pacote de Lumes, aparece a mensagem de que ainda não há plataforma
+  de pagamento, com o PIX **62985566019**, o pacote escolhido e o botão **📋 Copiar PIX**.
+  A pessoa manda o comprovante e um ADM libera os Lumes pelo painel.
+
+**Arquivos alterados**
+- Backend: `schema.sql`, `db.js`, `server.js`, `precos-loja.js` (novo)
+- Frontend: `JS/mathlume-dados.js`, `JS/mathlume-api.js`, `HTML/loja.html`, `HTML/admin.html`,
+  `HTML/tela-princ.html`, `HTML/personalizacao.html`, `CSS/loja.css`, `CSS/admin.css`
+- Documentação: `CHANGELOG.md`, `MathLume/LEIA-ME.md`
+
+**Ao publicar (merge)**
+- Nada para rodar à mão: a coluna `lumes` é criada no Neon na primeira requisição depois do deploy.
+- Depois do deploy, confira no Painel do ADM se a coluna Lumes aparece.
+
 ## v1.2 — 18/11/2026 · tela de Carreira
 
 **Cabeçalho**
