@@ -8,6 +8,7 @@ MathLume/
 │   ├── server.js        ← API + serve a pasta Frontend (no PC); no Vercel só a API
 │   ├── db.js            ← todo acesso ao banco passa por aqui
 │   ├── schema.sql       ← as tabelas (criadas sozinhas quando o servidor liga)
+│   ├── precos-loja.js   ← preços da loja em Lumes, conferidos pelo servidor
 │   ├── env.js           ← lê o arquivo .env
 │   ├── criar-admin.js   ← cria/promove ADM (ou troca a senha de um ADM)
 │   ├── importar-json.js ← copia o banco antigo (data/banco.json) para o Neon — usar 1 vez
@@ -27,6 +28,9 @@ Tabelas: `usuarios`, `pontuacoes`, `sessoes` e `recuperacao_senhas` (veja `Backe
   garantido pelo próprio banco, não só pelo código.
 - Senhas guardadas com scrypt + sal. Sessões guardam só o hash do token.
 - Excluir um usuário apaga as pontuações e sessões dele junto.
+- **Lumes** (moeda do jogo) ficam na coluna `usuarios.lumes`. Conta nova começa com **250**;
+  o saldo nunca fica negativo (garantido pelo banco). Só o servidor desconta (compras) e só o ADM
+  adiciona/retira (Painel do ADM).
 - A conexão vem da variável `DATABASE_URL` (fica no `.env` local e no painel da hospedagem;
   **nunca** no GitHub).
 
@@ -65,8 +69,11 @@ Dica: para testar mudanças sem mexer nos dados reais, crie uma *branch* no Neon
 | GET | /api/disponivel?usuario=&email= | todos |
 | GET/PATCH | /api/me | logado |
 | POST | /api/pontuacoes | logado |
+| GET | /api/me/lumes | logado (saldo de Lumes) |
+| POST | /api/loja/comprar `{ categoria, id }` | logado (o servidor cobra o preço de `precos-loja.js`) |
 | GET | /api/ranking?dificuldade=&modo= | todos |
 | GET/POST/DELETE | /api/admin/... | só ADM |
+| POST | /api/admin/usuarios/:id/lumes `{ quantidade }` | só ADM (positivo adiciona, negativo retira) |
 | GET | /api/saude | verificação da hospedagem (não acessa o banco) |
 
 ## Cuidados ao trabalhar em equipe
@@ -77,5 +84,8 @@ Dica: para testar mudanças sem mexer nos dados reais, crie uma *branch* no Neon
 
 ## Limites conhecidos
 - O jogo roda no navegador: a pontuação passa por checagem básica, mas um jogador técnico ainda pode forjar.
-- Lumes, itens da loja e personalização continuam no `localStorage` (por navegador), ainda não estão no banco.
+- O saldo de Lumes já está no banco, mas os **itens comprados, itens equipados e boosters** continuam
+  no `localStorage` (por navegador). Vão para o banco numa próxima tarefa.
+- Ao mudar um preço da loja, mude em `Frontend/JS/mathlume-dados.js` **e** em `Backend/precos-loja.js`.
+- Ainda não há gateway de pagamento: a compra de Lumes é por PIX e o ADM libera pelo painel.
 - Recuperação de senha por e-mail ainda não existe (o ADM pode excluir a conta, ou use `criar-admin.js` para ADMs).

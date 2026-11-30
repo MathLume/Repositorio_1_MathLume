@@ -1,0 +1,33 @@
+/* =====================================================
+   TELA DO MINI-GAME FIXA — vale para TODOS os temas
+   (Espaço, Oceano, Halloween, Floresta e Cidade).
+   Carregado depois do CSS do tema, então tem a palavra final.
+
+   Antes: o jogo tinha altura mínima fixa (650px / 560px). Em monitores
+   mais baixos a parte de baixo era cortada, e o menu tinha rolagem
+   interna — era preciso rolar para achar o botão Sair.
+   Agora: a tela tem sempre a altura da janela e nunca rola. Se o conteúdo
+   do menu, do resultado ou das configurações não couber, o
+   JS/tela-fixa.js diminui o conteúdo (--ml-fit) até caber.
+   ===================================================== */
+
+html,body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+
+.game-shell{height:100vh;height:100dvh;min-height:0!important;max-height:100vh;max-height:100dvh}
+
+/* Painel de configurações: a lista ocupa o espaço que sobra entre o topo e o rodapé,
+   e os espaçamentos acompanham a altura da janela (menos encolhimento de texto) */
+.settings-content{flex:1 1 auto;min-height:0;gap:clamp(10px,3vh,28px);padding-top:clamp(10px,2.5vh,22px);padding-bottom:clamp(10px,2.5vh,22px)}
+.settings-header{padding-top:clamp(10px,2.6vh,23px);padding-bottom:clamp(8px,2vh,17px)}
+.settings-footer{padding-top:clamp(8px,1.6vh,13px);padding-bottom:clamp(10px,2.4vh,20px)}
+.settings-section>label{margin-bottom:clamp(6px,1.4vh,12px)}
+.volume-card input{margin:clamp(6px,1.8vh,18px) 0}
+/* Só trava a rolagem em navegadores que sabem diminuir o conteúdo (zoom).
+   Nos outros, a rolagem antiga continua como plano B para nada ficar inacessível. */
+@supports (zoom:1){
+  .menu-screen,.result-screen,.settings-content{overflow:hidden!important}
+  /* .ml-fit-item é colocado pelo JS em cada item real da tela (inclusive os de
+     dentro de grupos com display:contents, como no tema Oceano).
+     flex-shrink:0 impede o navegador de "amassar" botões e cortar o texto. */
+  .ml-fit-item{zoom:var(--ml-fit,1);flex-shrink:0}
+}

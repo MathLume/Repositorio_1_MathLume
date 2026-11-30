@@ -22,6 +22,15 @@
   </header>
 
   <main class="container">
+    <!-- só aparece para quem não fez login: a loja vira uma prévia -->
+    <div class="aviso-previa" id="avisoPrevia" hidden>
+      <p>👀 Você está vendo uma <b>prévia da loja</b>. Entre na sua conta ou crie uma grátis para comprar itens e Lumes.</p>
+      <div class="botoes">
+        <a class="btn ouro" href="tela-princ.html?entrar=login&amp;voltar=loja.html" onclick="somBotao()">Entrar</a>
+        <a class="btn" href="tela-princ.html?entrar=criar&amp;voltar=loja.html" onclick="somBotao()">Criar conta</a>
+      </div>
+    </div>
+
     <div class="tabs" role="tablist">
       <button class="tab active" data-aba="personalizacao" role="tab" type="button" onclick="somBotao()">🎨 Personalização</button>
       <button class="tab" data-aba="boosters" role="tab" type="button" onclick="somBotao()">⚡ Boosters</button>
@@ -52,7 +61,7 @@
       <h2 class="sec-title">Pacotes de Lumes</h2>
       <p class="sec-sub">Lumes são a moeda da MathLume. Use-os para comprar personalizações e boosters.</p>
       <div class="grid" id="grid-pacotes"></div>
-      <p class="nota">💳 Os pacotes são pagos em dinheiro real (R$). O gateway de pagamento ainda não está conectado — os botões acima já chamam o ponto de integração (<code>MathLume.pagamento.iniciar</code>, em <code>mathlume-dados.js</code>).</p>
+      <p class="nota">💳 Os pacotes são pagos em dinheiro real (R$). Por enquanto o pagamento é feito por PIX e os Lumes são liberados por um administrador.</p>
     </section>
   </main>
 
@@ -69,6 +78,7 @@
   </div>
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="../JS/mathlume-api.js"></script>
   <script src="../JS/mathlume-dados.js"></script>
   <script>
     (function () {
@@ -76,6 +86,14 @@
       var T = window.MathLumeTemas;
       var $ = function (id) { return document.getElementById(id); };
       var ABAS = ['personalizacao', 'boosters', 'moedas'];
+
+      // Mensagem mostrada ao tentar comprar Lumes (ainda não há gateway de pagamento).
+      var PIX = '62985566019';
+      var MENSAGEM_PIX =
+        'No momento ainda não nos integramos a uma plataforma intergaláctica de pagamento. 🚀<br><br>' +
+        'Caso queira comprar LUMES e apoiar o projeto MathLume, envie o pagamento pelo PIX de número ' +
+        '<b>' + PIX + '</b> e encaminhe o comprovante para o mesmo número, junto com a quantidade de LUMES ' +
+        'adquirida, para liberarmos para você.';
 
       /* ---------- abas ---------- */
       function mostrarAba(nome) {
@@ -161,6 +179,7 @@
 
       function render() {
         $('saldo').textContent = ML.fmt(ML.estado().lumes);
+        $('avisoPrevia').hidden = ML.logado();
         $('grid-temas').innerHTML = T.catalogo.map(cardTema).join('');
         ['blocos', 'explosoes'].forEach(function (cat) {
           $('grid-' + cat).innerHTML = ML.catalogo[cat].map(function (it) { return cardItem(cat, it); }).join('');
@@ -170,6 +189,31 @@
       }
 
       /* ---------- compras ---------- */
+      // Quem não fez login só vê a prévia: ao tentar comprar, é levado a entrar ou criar conta.
+      function pedirLogin() {
+        modal('Entre para comprar',
+          'Para comprar itens e Lumes você precisa ter uma conta no MathLume.<br>Faça login ou crie sua conta grátis — leva menos de um minuto!', [
+          { texto: 'Entrar', classe: 'ouro', fn: function () { location.href = 'tela-princ.html?entrar=login&voltar=loja.html'; } },
+          { texto: 'Criar conta', fn: function () { location.href = 'tela-princ.html?entrar=criar&voltar=loja.html'; } },
+          { texto: 'Agora não', classe: 'ghost' }
+        ]);
+      }
+
+      // Trata a resposta de uma compra feita no servidor.
+      function aposCompra(r, preco, msgOk) {
+        render();
+        if (r.ok) return toast(msgOk);
+        if (r.erro === 'login') return pedirLogin();
+        if (r.erro === 'semlumes') return semLumes(preco);
+        toast('Não foi possível concluir a compra. ' + (r.erro && r.erro.indexOf(' ') > 0 ? r.erro : 'Tente novamente.'));
+      }
+
+      function copiarPix() {
+        var ok = function () { toast('✓ Número do PIX copiado!'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(PIX).then(ok, function () { toast('PIX: ' + PIX); });
+        else toast('PIX: ' + PIX);
+      }
+
       function semLumes(preco) {
         var falta = preco - ML.estado().lumes;
         modal('Lumes insuficientes', 'Faltam <b>' + ML.fmt(falta) + ' Lumes</b> para esta compra.', [
@@ -186,46 +230,50 @@
         ]);
       }
 
+      var comprando = false; // evita cobrar duas vezes com clique duplo
+      function executar(promessa, preco, msgOk) {
+        if (comprando) return;
+        comprando = true;
+        promessa().then(function (r) { aposCompra(r, preco, msgOk); })
+          .then(function () { comprando = false; }, function () { comprando = false; });
+      }
+
       document.addEventListener('click', function (e) {
-        var b;
-        if ((b = e.target.closest('[data-tema]'))) {
+        var b = e.target.closest('[data-tema], [data-comprar], [data-booster], [data-pacote]');
+        if (!b) return;
+        if (!ML.logado()) { pedirLogin(); return; } // visitante: só prévia
+
+        if (b.dataset.tema) {
           var tm = T.item(b.dataset.tema);
           confirmarCompra('o tema ' + tm.nome, tm.preco, function () {
-            var r = T.comprar(tm.id);
-            render();
-            if (r.ok) toast('✓ Tema ' + tm.nome + ' adquirido! <a href="personalizacao.html">Equipar</a>');
-            else toast('Não foi possível concluir a compra. Tente novamente.');
+            executar(function () { return T.comprar(tm.id); }, tm.preco,
+              '✓ Tema ' + tm.nome + ' adquirido! <a href="personalizacao.html">Equipar</a>');
           });
-        } else if ((b = e.target.closest('[data-comprar]'))) {
+        } else if (b.dataset.comprar) {
           var cat = b.dataset.comprar, it = ML.item(cat, b.dataset.id);
           confirmarCompra(it.nome, it.preco, function () {
-            var r = ML.comprar(cat, it.id);
-            render();
-            if (r.ok) toast('✓ ' + it.nome + ' adquirido! <a href="personalizacao.html">Equipar</a>');
+            executar(function () { return ML.comprar(cat, it.id); }, it.preco,
+              '✓ ' + it.nome + ' adquirido! <a href="personalizacao.html">Equipar</a>');
           });
-        } else if ((b = e.target.closest('[data-booster]'))) {
+        } else if (b.dataset.booster) {
           var bo = ML.item('boosters', b.dataset.booster);
           confirmarCompra(bo.nome, bo.preco, function () {
-            var r = ML.comprarBooster(bo.id);
-            render();
-            if (r.ok) toast('✓ ' + bo.nome + ' adicionado! <a href="minigamemat.html">Jogar</a>');
+            executar(function () { return ML.comprarBooster(bo.id); }, bo.preco,
+              '✓ ' + bo.nome + ' adicionado! <a href="minigamemat.html">Jogar</a>');
           });
-        } else if ((b = e.target.closest('[data-pacote]'))) {
+        } else if (b.dataset.pacote) {
           var p = ML.catalogo.pacotes.filter(function (x) { return x.id === b.dataset.pacote; })[0];
           ML.pagamento.iniciar(p).then(function (r) {
-            if (r && r.ok) {
-              ML.adicionarLumes(p.lumes);
-              render();
-              toast('✓ ' + ML.fmt(p.lumes) + ' Lumes adicionados!');
-            } else {
-              modal('Pagamento indisponível',
-                'O gateway de pagamento ainda não foi conectado.<br>Quando estiver ativo, aqui o usuário pagará <b>' + ML.brl(p.preco) + '</b> e receberá <b>' + ML.fmt(p.lumes) + ' Lumes</b>.',
-                [{ texto: 'Entendi', classe: 'ghost' }]);
-            }
+            if (r && r.ok) { ML.atualizarSaldo(); return; } // gateway futuro: o servidor credita
+            modal('Comprar Lumes',
+              MENSAGEM_PIX + '<br><br>Pacote escolhido: <b>' + ML.fmt(p.lumes) + ' Lumes</b> por <b>' + ML.brl(p.preco) + '</b>.',
+              [{ texto: '📋 Copiar PIX', classe: 'ouro', fn: copiarPix }, { texto: 'Entendi', classe: 'ghost' }]);
           });
         }
       });
 
+      // o saldo chega do servidor depois que a página abre: redesenha quando mudar
+      window.addEventListener('mathlume:saldo', render);
       window.addEventListener('pageshow', function (e) { if (e.persisted) { ML.recarregar(); render(); } });
 
       render();

@@ -1,6 +1,6 @@
 /* ==========================================================
    MathLume — cliente da API (fala com o Backend)
-   Usado por: tela-princ, minigamemat, TelaDeRank, TelaDeCarreira e admin.
+   Usado por: tela-princ, minigamemat, TelaDeRank, TelaDeCarreira, admin, loja e personalizacao.
    A sessão (token) fica no localStorage do navegador.
    ========================================================== */
 (function () {
@@ -90,6 +90,11 @@
       return chamar('PATCH', '/api/me', { usuario: nome }).then(function (d) { guardarSessao(d.usuario); return d.usuario; });
     },
 
+    // Lumes: o saldo fica no servidor. { lumes }
+    lumes: function () { return chamar('GET', '/api/me/lumes'); },
+    // O servidor confere o preço e desconta. { ok, lumes }
+    comprarNaLoja: function (categoria, id) { return chamar('POST', '/api/loja/comprar', { categoria: categoria, id: id }); },
+
     salvarPontuacao: function (partida) { return chamar('POST', '/api/pontuacoes', partida); },
     // Tela de Carreira: { usuario, resumo, partidas, posicao, totalJogadores } (precisa de login)
     carreira: function () { return chamar('GET', '/api/me/carreira'); },
@@ -105,6 +110,8 @@
       criarAdmin: function (nome, email, senha) { return chamar('POST', '/api/admin/usuarios', { usuario: nome, email: email, senha: senha }); },
       excluirUsuario: function (id) { return chamar('DELETE', '/api/admin/usuarios/' + id); },
       zerarPontosUsuario: function (id) { return chamar('DELETE', '/api/admin/usuarios/' + id + '/pontuacoes'); },
+      // quantidade > 0 adiciona, < 0 retira. { ok, lumes }
+      ajustarLumes: function (id, quantidade) { return chamar('POST', '/api/admin/usuarios/' + id + '/lumes', { quantidade: quantidade }); },
       zerarRanking: function () { return chamar('DELETE', '/api/admin/pontuacoes'); }
     }
   };

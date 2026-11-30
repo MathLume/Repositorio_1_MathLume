@@ -55,6 +55,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="../JS/mathlume-api.js"></script>
   <script src="../JS/mathlume-dados.js"></script>
   <script>
     (function () {
@@ -191,6 +192,7 @@
         if (ML.equipar(b.dataset.equipar, b.dataset.id)) { render(); toast('✓ ' + it.nome + ' equipado!'); }
       });
 
+      window.addEventListener('mathlume:saldo', function () { $('saldo').textContent = ML.fmt(ML.estado().lumes); });
       window.addEventListener('pageshow', function (e) { if (e.persisted) { ML.recarregar(); render(); } });
 
       render();

@@ -171,9 +171,27 @@ function resumoDoUsuario(usuarioId) {
   );
 }
 
+/* ---------- Lumes (moeda do jogo) ---------- */
+async function saldoLumes(usuarioId) {
+  const r = await um('SELECT lumes FROM usuarios WHERE id = $1', [usuarioId]);
+  return r ? r.lumes : null;
+}
+// Desconta numa única operação: só desconta se houver saldo (evita saldo negativo
+// mesmo com dois cliques ao mesmo tempo). Devolve o novo saldo, ou null se faltar saldo.
+async function gastarLumes(usuarioId, valor) {
+  const r = await um('UPDATE usuarios SET lumes = lumes - $2 WHERE id = $1 AND lumes >= $2 RETURNING lumes', [usuarioId, valor]);
+  return r ? r.lumes : null;
+}
+// Ajuste do ADM: quantidade positiva adiciona, negativa retira (o saldo nunca fica abaixo de 0).
+// Devolve o novo saldo, ou null se o usuário não existir.
+async function ajustarLumes(usuarioId, quantidade) {
+  const r = await um('UPDATE usuarios SET lumes = GREATEST(0, lumes + $2) WHERE id = $1 RETURNING lumes', [usuarioId, quantidade]);
+  return r ? r.lumes : null;
+}
+
 function listarUsuariosAdmin() {
   return q(
-    `SELECT u.id, u.usuario, u.email, u.papel, ${DATA('u.criado_em')} AS criado_em,
+    `SELECT u.id, u.usuario, u.email, u.papel, u.lumes, ${DATA('u.criado_em')} AS criado_em,
             count(p.id)::int AS partidas, COALESCE(max(p.pontos), 0)::int AS melhor
        FROM usuarios u
        LEFT JOIN pontuacoes p ON p.usuario_id = u.id
@@ -309,6 +327,9 @@ module.exports = {
   zerarTodasPontuacoes,
   ranking,
   listarUsuariosAdmin,
+  saldoLumes,
+  gastarLumes,
+  ajustarLumes,
   criarSessao,
   usuarioDaSessao,
   encerrarSessao,

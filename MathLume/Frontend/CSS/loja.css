@@ -81,4 +81,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #a855f7; outline-offs
 .pack .lumes { font-size: 2.2rem; font-weight: 500; color: #fde047; }
 .pack .lumes small { font-size: 1rem; color: #fef08a; }
 .pack .preco { font-size: 1.15rem; color: #d1d5db; margin-bottom: 14px; }
+/* aviso para visitantes (sem login): a loja é só uma prévia */
+.aviso-previa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin-bottom: 24px; padding: 16px 20px; border-radius: 14px; background: rgba(250, 204, 21, .08); border: 1px solid rgba(250, 204, 21, .35); }
+.aviso-previa[hidden] { display: none; }
+.aviso-previa p { margin: 0; flex: 1 1 280px; line-height: 1.5; }
+.aviso-previa .botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.aviso-previa .btn { width: auto; text-decoration: none; }
+
 .nota { margin-top: 28px; padding: 16px 20px; border-radius: 14px; font-size: .9rem; line-height: 1.6; color: #9ca3af; background: rgba(15, 23, 42, .6); border: 1px dashed rgba(168, 85, 247, .3); }
