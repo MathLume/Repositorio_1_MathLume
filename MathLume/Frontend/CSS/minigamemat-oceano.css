@@ -177,6 +177,7 @@ button:active{transform:scale(.97)}
 .icon-btn{order:2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:#a5f3fc;background:rgba(6,80,130,.55);border:1px solid rgba(34,211,238,.3)}
 .hud-combo{order:4}
 .hud-level{order:5}
+.hud-progresso{order:5}
 .hud-lives{order:6}
 
 .hud-pill{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:4px 12px;border-radius:12px;font-size:15px;font-weight:700;background:rgba(8,40,80,.7);border:1px solid var(--line)}
@@ -185,6 +186,7 @@ button:active{transform:scale(.97)}
 @keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
 .hud-pill.hud-level{padding:0;border:0;background:none;font-size:11px;font-weight:400;color:#22d3ee}
 .hud-pill.hud-lives{padding:0;border:0;background:none;gap:0}
+.hud-pill.hud-progresso{gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;color:#a5f3fc;background:rgba(34,211,238,.15);border-color:rgba(34,211,238,.4)}
 #lives{display:flex;gap:2px;font-size:15px;line-height:1}
 #lives i{font-style:normal;font-variant-emoji:text;color:#f87171}
 #lives i.off{color:rgba(248,113,113,.25)}
