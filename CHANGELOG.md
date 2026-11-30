@@ -2,6 +2,14 @@
 
 Site: https://mathlume.vercel.app/HTML/tela-princ.html
 
+## v1.5 — 30/11/2026 · tela inicial sem "Mini jogos disponíveis" (issue #97)
+
+**Tela inicial** (`HTML/tela-princ.html` + `CSS/tela-princ.css`)
+- Removida a seção **Mini jogos disponíveis**: o acesso ao jogo agora é pelo botão **Jogar** do cabeçalho.
+- A primeira seção ("Aprenda, jogue, evolua.") ocupa a altura inteira da tela, com o texto e o carrossel centralizados.
+- O botão **Começar Jornada →** (que levava à seção removida) agora funciona como o **Jogar**:
+  com login abre o mini-game; sem login abre a janela de login e, depois de entrar, vai para o jogo.
+
 ## v1.4 — 30/11/2026 · prévia da loja e Lumes no banco (issue #96)
 
 **Loja só para quem tem conta**

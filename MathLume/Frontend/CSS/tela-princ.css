@@ -23,8 +23,9 @@ button { font: inherit; }
 .btn-main:hover, .btn-login:hover { filter: brightness(.88); }
 .btn-gold { background: linear-gradient(90deg, #eab308, #f97316); }
 
-.hero { padding: 152px 0 80px; }
-.hero .container { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+/* primeira tela ocupa a altura inteira da janela, com o conteúdo centralizado */
+.hero { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 120px 0 48px; }
+.hero .container { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
 .badge { display: inline-block; padding: 8px 16px; margin-bottom: 16px; border-radius: 999px; font-size: .9rem; color: #fef08a; background: rgba(234, 179, 8, .15); border: 1px solid rgba(234, 179, 8, .3); }
 .hero h1 { font-size: 3.6rem; line-height: 1.1; font-weight: 500; margin-bottom: 24px; }
 .hero p { font-size: 1.25rem; color: #d1d5db; margin-bottom: 32px; max-width: 520px; }

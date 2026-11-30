@@ -19,7 +19,7 @@
         <span class="badge">Bem-vindo à sua jornada!</span>
         <h1>Aprenda, jogue,<br><span class="grad">evolua.</span></h1>
         <p>Transforme seu aprendizado com a plataforma mais inovadora do mercado. Gamificação, certificação e resultados reais.</p>
-        <a href="#jornada" class="btn-main" onclick="somBotao()">Começar Jornada →</a>
+        <a href="minigamemat.html" class="btn-main" id="btnComecar" onclick="somBotao()">Começar Jornada →</a>
       </div>
 
       <div class="carousel" id="carousel">
@@ -96,22 +96,6 @@
         <h2>Pronto para começar sua jornada?</h2>
         <p>Junte-se a milhares de estudantes que já transformaram seu aprendizado com a MathLume</p>
         <button class="btn-main" id="btnCriarConta" type="button" onclick="somBotao()">Criar Conta Grátis →</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="section alt" id="jornada">
-    <div class="container">
-      <div class="section-title"><h2>Mini jogos disponíveis</h2><p>Explore nosso catálogo de conteúdos premium</p></div>
-      <div class="grid-3" style="grid-template-columns:minmax(0,380px);justify-content:center">
-        <a class="card" href="minigamemat.html" aria-label="Jogar Mini-game de Matemática" style="background:rgba(131,24,67,.25);border-color:rgba(236,72,153,.2)">
-          <div class="cover" style="background:linear-gradient(135deg,#be185d,#831843)">➗</div>
-          <div class="body">
-            <div class="row"><span class="pill" style="background:rgba(236,72,153,.2);color:#f9a8d4">Exatas</span></div>
-            <h3>Mini-game de Matemática</h3><p style="margin-top:8px">Meteoros descem do céu e cada um traz uma conta. Acerte o resultado para destruí-lo antes que chegue ao chão. Um mini-game rápido e divertido para treinar o cálculo mental.</p>
-            <span class="play-cta">▶ Jogar agora</span>
-          </div>
-        </a>
       </div>
     </div>
   </section>
@@ -609,6 +593,12 @@
       irJogarDepois = true;
     }
     document.addEventListener('cabecalho:jogar-sem-login', abrirLoginParaJogar);
+    // "Começar Jornada": igual ao "Jogar" do topo — sem login, abre a janela de login e depois vai para o jogo
+    document.getElementById('btnComecar').addEventListener('click', function (e) {
+      if (logado) return;
+      e.preventDefault();
+      abrirLoginParaJogar();
+    });
     // veio de outra tela pelo "Jogar" sem login (tela-princ.html#jogar)
     var veioDoJogar = location.hash === '#jogar';
     if (veioDoJogar) history.replaceState(null, '', location.pathname + location.search);
