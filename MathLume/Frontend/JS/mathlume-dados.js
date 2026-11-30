@@ -2,21 +2,23 @@
    MathLume — dados compartilhados (catálogo + estado do jogador + temas)
    Usado por: loja.html, personalizacao.html e minigamemat.html
 
-   ⚠ PLACEHOLDER DE BANCO DE DADOS
-   Hoje o estado (Lumes, itens comprados/equipados, boosters) fica no
-   localStorage do navegador, só para demonstração. Quando houver
-   backend: troque carregar()/salvar() por chamadas à API e valide
-   compras, saldo e pagamentos no SERVIDOR (nunca só no navegador).
+   • SALDO DE LUMES: fica no BANCO (servidor). Só quem está logado tem
+     saldo e pode comprar. Toda compra passa por /api/loja/comprar, que
+     confere o preço (Backend/precos-loja.js) e desconta o saldo.
+     Conta nova começa com 250 Lumes (padrão da coluna em Backend/schema.sql).
+     Para usar estas funções, a página precisa carregar também mathlume-api.js.
+   • ⚠ ITENS comprados/equipados e boosters ainda ficam no localStorage
+     do navegador (vão para o banco numa próxima tarefa).
    ========================================================== */
 (function () {
   'use strict';
 
   var CHAVE = 'mathlume_estado_v1';
-  var SALDO_INICIAL_DEMO = 1000; // ← use 0 em produção
 
   /* ---------- CATÁLOGO ----------
      Preços dos itens são PROVISÓRIOS (ainda serão decididos):
-     basta mudar o campo "preco" de cada item. */
+     mude o campo "preco" aqui E em Backend/precos-loja.js (o servidor
+     cobra pelo valor de lá). */
   var CATALOGO = {
     fundos: [
       { id: 'espaco',   nome: 'Espaço',       emoji: '🌌', preco: 0,   preview: 'linear-gradient(160deg,#2c1450,#070611)', desc: 'O céu estrelado clássico do MathLume.' },
@@ -59,20 +61,20 @@
   /* ---------- ESTADO ---------- */
   function padrao() {
     return {
-      lumes: SALDO_INICIAL_DEMO,
+      lumes: 0, // preenchido por atualizarSaldo() com o saldo do servidor
       possui:   { fundos: ['espaco'], blocos: ['meteoro'], explosoes: ['confete'] },
       equipado: { fundos: 'espaco',   blocos: 'meteoro',   explosoes: 'confete' },
       boosters: { vidas: 0, pontos: 0, chance: 0 }
     };
   }
 
-  // TODO(banco de dados): carregar o estado do usuário logado a partir da API
+  // TODO(banco de dados): carregar itens e boosters do usuário logado a partir da API
+  // (o saldo de Lumes já vem do servidor: ver atualizarSaldo)
   function carregar() {
     var base = padrao();
     try {
       var salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null');
       if (!salvo) return base;
-      if (typeof salvo.lumes === 'number' && salvo.lumes >= 0) base.lumes = salvo.lumes;
       CATEGORIAS.forEach(function (c) {
         if (salvo.possui && Array.isArray(salvo.possui[c])) {
           salvo.possui[c].forEach(function (id) {
@@ -90,9 +92,12 @@
     return base;
   }
 
-  // TODO(banco de dados): persistir via API em vez do localStorage
+  // TODO(banco de dados): persistir itens/boosters via API em vez do localStorage
+  // (o saldo de Lumes NÃO é gravado aqui: ele fica no servidor)
   function salvar() {
-    try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e) {}
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify({ possui: estado.possui, equipado: estado.equipado, boosters: estado.boosters }));
+    } catch (e) {}
   }
 
   function item(cat, id) {
@@ -103,18 +108,53 @@
 
   var estado = carregar();
 
+  /* ---------- SALDO (servidor) ---------- */
+  function api() { return window.MathLumeAPI || null; }
+  function logado() { return !!(api() && api().logado()); }
+
+  // Avisa a página que o saldo mudou (ela escuta 'mathlume:saldo' e redesenha).
+  function definirSaldo(n) {
+    estado.lumes = typeof n === 'number' && n >= 0 ? n : 0;
+    try { window.dispatchEvent(new CustomEvent('mathlume:saldo', { detail: { lumes: estado.lumes } })); } catch (e) {}
+  }
+
+  // Busca o saldo no servidor. Sem login, o saldo é 0.
+  function atualizarSaldo() {
+    if (!logado()) { definirSaldo(0); return Promise.resolve(0); }
+    return api().lumes().then(function (d) { definirSaldo(d.lumes); return estado.lumes; },
+      function (e) { if (e.status === 401) definirSaldo(0); return estado.lumes; });
+  }
+
+  // Pede ao servidor para descontar o preço. Resolve com { ok, erro? }:
+  //   erro 'login'    → precisa entrar na conta
+  //   erro 'semlumes' → saldo insuficiente
+  function cobrar(categoria, id) {
+    if (!logado()) return Promise.resolve({ ok: false, erro: 'login' });
+    return api().comprarNaLoja(categoria, id).then(function (d) {
+      definirSaldo(d.lumes);
+      return { ok: true };
+    }, function (e) {
+      if (e.status === 401) { definirSaldo(0); return { ok: false, erro: 'login' }; }
+      if (/insuficientes/i.test(e.message)) { atualizarSaldo(); return { ok: false, erro: 'semlumes' }; }
+      return { ok: false, erro: e.message };
+    });
+  }
+
   /* ---------- AÇÕES ---------- */
   function possui(cat, id) { return estado.possui[cat].indexOf(id) > -1; }
 
+  // Todas as compras devolvem uma Promise com { ok, item?, erro? }.
   function comprar(cat, id) {
     var it = item(cat, id);
-    if (!it) return { ok: false, erro: 'Item não encontrado.' };
-    if (possui(cat, id)) return { ok: false, erro: 'Você já tem este item.' };
-    if (estado.lumes < it.preco) return { ok: false, erro: 'semlumes' };
-    estado.lumes -= it.preco;
-    estado.possui[cat].push(id);
-    salvar();
-    return { ok: true, item: it };
+    if (!it) return Promise.resolve({ ok: false, erro: 'Item não encontrado.' });
+    if (!logado()) return Promise.resolve({ ok: false, erro: 'login' });
+    if (possui(cat, id)) return Promise.resolve({ ok: false, erro: 'Você já tem este item.' });
+    return cobrar(cat, id).then(function (r) {
+      if (!r.ok) return r;
+      if (!possui(cat, id)) estado.possui[cat].push(id);
+      salvar();
+      return { ok: true, item: it };
+    });
   }
 
   function equipar(cat, id) {
@@ -128,12 +168,13 @@
 
   function comprarBooster(id) {
     var it = item('boosters', id);
-    if (!it) return { ok: false, erro: 'Booster não encontrado.' };
-    if (estado.lumes < it.preco) return { ok: false, erro: 'semlumes' };
-    estado.lumes -= it.preco;
-    estado.boosters[id] = (estado.boosters[id] || 0) + 1;
-    salvar();
-    return { ok: true, item: it };
+    if (!it) return Promise.resolve({ ok: false, erro: 'Booster não encontrado.' });
+    return cobrar('boosters', id).then(function (r) {
+      if (!r.ok) return r;
+      estado.boosters[id] = (estado.boosters[id] || 0) + 1;
+      salvar();
+      return { ok: true, item: it };
+    });
   }
 
   function consumirBoosters(ids) {
@@ -141,16 +182,16 @@
     salvar();
   }
 
-  function adicionarLumes(n) { estado.lumes += n; salvar(); }
-
   /* ---------- PAGAMENTO (gateway) ----------
-     Brecha para o gateway (Stripe, Mercado Pago, Pagar.me, Pix...).
-     Substitua MathLume.pagamento.iniciar por uma função que:
+     Ainda não há gateway: a compra de Lumes é feita por PIX e o ADM
+     credita o saldo pelo Painel do ADM (ver loja.html → MENSAGEM_PIX).
+     Quando houver gateway (Stripe, Mercado Pago, Pagar.me...), substitua
+     MathLume.pagamento.iniciar por uma função que:
        1) peça ao SEU backend para criar a cobrança do pacote;
        2) leve o usuário ao checkout do gateway;
        3) devolva { ok: true } só quando o pagamento for confirmado.
-     Em produção, quem credita os Lumes deve ser o backend (via webhook
-     do gateway) — nunca o navegador. */
+     Quem credita os Lumes é SEMPRE o backend (via webhook do gateway) —
+     nunca o navegador. */
   var pagamento = {
     conectado: false,
     iniciar: function (pacote) {
@@ -246,23 +287,20 @@
     return true;
   }
 
+  // Devolve uma Promise com { ok, jaTinha?, erro? } (erro 'login' / 'semlumes' como em cobrar).
   function comprarTema(id) {
-    var t = itemTema(id), ML = window.MathLume;
-    if (!t) return { ok: false, erro: 'tema' };
-    if (possuiTema(id)) return { ok: true, jaTinha: true };
-    if (t.preco > 0) {
-      if (!window.MathLume || typeof window.MathLume.estado !== 'function' || typeof window.MathLume.adicionarLumes !== 'function') return { ok: false, erro: 'dados' };
-      var antes = window.MathLume.estado().lumes;
-      if (antes < t.preco) return { ok: false, erro: 'saldo' };
-      window.MathLume.adicionarLumes(-t.preco);
-      var depois = window.MathLume.estado().lumes;
-      if (depois !== antes - t.preco) {
-        if (depois !== antes) window.MathLume.adicionarLumes(antes - depois);
-        return { ok: false, erro: 'cobranca' };
-      }
-    }
-    var s = lerTemas(); s.possui.push(id); gravarTemas(s);
-    return { ok: true };
+    var t = itemTema(id);
+    if (!t) return Promise.resolve({ ok: false, erro: 'tema' });
+    if (!logado()) return Promise.resolve({ ok: false, erro: 'login' });
+    if (possuiTema(id)) return Promise.resolve({ ok: true, jaTinha: true });
+    var cobranca = t.preco > 0 ? cobrar('temas', id) : Promise.resolve({ ok: true });
+    return cobranca.then(function (r) {
+      if (!r.ok) return r;
+      var s = lerTemas();
+      if (s.possui.indexOf(id) < 0) s.possui.push(id);
+      gravarTemas(s);
+      return { ok: true };
+    });
   }
 
   function aplicarTema() {
@@ -275,11 +313,17 @@
   window.MathLume = {
     catalogo: CATALOGO,
     estado: function () { return estado; },
-    recarregar: function () { estado = carregar(); },
+    // relê itens do navegador e o saldo do servidor (ex.: ao voltar para a página)
+    recarregar: function () { var l = estado.lumes; estado = carregar(); estado.lumes = l; atualizarSaldo(); },
+    logado: logado, atualizarSaldo: atualizarSaldo,
     item: item, possui: possui, comprar: comprar, equipar: equipar, equipado: equipado,
     comprarBooster: comprarBooster, consumirBoosters: consumirBoosters,
-    adicionarLumes: adicionarLumes, pagamento: pagamento, fmt: fmt, brl: brl
+    pagamento: pagamento, fmt: fmt, brl: brl
   };
+
+  // Quando a página termina de carregar (mathlume-api.js já está disponível), busca o saldo.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', atualizarSaldo);
+  else atualizarSaldo();
 
   window.MathLumeTemas = {
     catalogo: CATALOGO_TEMAS,

@@ -306,6 +306,10 @@
       }
 
       render();
+      // o saldo vem do servidor (e muda ao entrar/sair da conta)
+      window.addEventListener('mathlume:saldo', function () {
+        document.getElementById('ljSaldo').textContent = ML.fmt(ML.estado().lumes);
+      });
       // voltou da loja pelo botão "voltar": atualiza saldo e itens comprados
       window.addEventListener('pageshow', function (e) { if (e.persisted) { ML.recarregar(); render(); } });
     })();
@@ -522,7 +526,7 @@
         dica('dicaUser', '', ''); dica('dicaEmail', '', '');
         suUser.classList.remove('campo-bom'); suEmail.classList.remove('campo-bom');
         entrouComo(u);
-        if (irParaJogoSePedido()) return;
+        if (irParaJogoSePedido() || voltarSeVeioDeOutraTela()) return;
         showLogin(false);
         showView('login');
       }, function (err) {
@@ -555,6 +559,7 @@
     }
     function aplicarLogout() {
       MathLumeAPI.sair();
+      if (window.MathLume) MathLume.atualizarSaldo(); // sem login: saldo 0
       MathLumeCabecalho.atualizarAdmin();
       document.getElementById('conquistas').style.display = '';
       document.getElementById('btnLogout').hidden = true;
@@ -569,7 +574,14 @@
       fotoUrl = '';
     }
     document.getElementById('btnLogout').addEventListener('click', aplicarLogout);
+    /* ---- vindo da loja: tela-princ.html?entrar=login|criar&voltar=loja.html ----
+       abre a janela de login/cadastro e, depois de entrar, volta para a página de origem */
+    var params = new URLSearchParams(location.search);
+    var voltarPara = /^[\w-]+\.html(#[\w-]+)?$/.test(params.get('voltar') || '') ? params.get('voltar') : '';
+    function voltarSeVeioDeOutraTela() { if (voltarPara) { location.href = voltarPara; return true; } return false; }
+
     function entrouComo(u) {
+      if (window.MathLume) MathLume.atualizarSaldo();
       logado = true;
       usuario = u.usuario;
       atualizarPerfil();
@@ -586,7 +598,7 @@
       MathLumeAPI.entrar(document.getElementById('lgEmail').value.trim(), document.getElementById('lgPass').value).then(function (u) {
         document.getElementById('loginForm').reset();
         entrouComo(u);
-        if (irParaJogoSePedido()) return;
+        if (irParaJogoSePedido() || voltarSeVeioDeOutraTela()) return;
         showLogin(false);
       }, function (err) { mostrarErro('erroLogin', err.message); });
     });
@@ -602,8 +614,15 @@
     if (veioDoJogar) history.replaceState(null, '', location.pathname + location.search);
     // se já havia sessão guardada, entra direto
     MathLumeAPI.restaurar().then(function (u) {
-      if (u) { entrouComo(u); if (veioDoJogar) location.href = 'minigamemat.html'; }
-      else if (veioDoJogar) abrirLoginParaJogar();
+      if (u) {
+        entrouComo(u);
+        if (veioDoJogar) location.href = 'minigamemat.html';          // veio do "Jogar" (#94)
+        else if (params.get('entrar')) voltarSeVeioDeOutraTela();      // veio da loja (#96)
+        return;
+      }
+      if (veioDoJogar) { abrirLoginParaJogar(); return; }
+      var v = params.get('entrar');
+      if (v === 'login' || v === 'criar') { showView(v); showLogin(true); }
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { togglePanel(false); showLogin(false); toggleUserMenu(false); } });
 

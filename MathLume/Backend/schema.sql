@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS usuarios (
 -- Nome e e-mail não se repetem, sem diferenciar maiúsculas ("Yasser" = "yasser").
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_usuario_unico ON usuarios (lower(usuario));
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_email_unico   ON usuarios (lower(email));
+-- Saldo de Lumes (moeda do jogo), guardado no servidor.
+-- 1) Na primeira vez, a coluna é criada e as contas que JÁ EXISTEM recebem 1000
+--    (o saldo inicial antigo). 2) Depois o padrão passa a ser 250: só contas NOVAS
+--    nascem com 250. Rodar de novo não muda o saldo de ninguém.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS lumes INTEGER NOT NULL DEFAULT 1000 CHECK (lumes >= 0);
+ALTER TABLE usuarios ALTER COLUMN lumes SET DEFAULT 250;
 
 CREATE TABLE IF NOT EXISTS pontuacoes (
   id           VARCHAR(16) PRIMARY KEY,
