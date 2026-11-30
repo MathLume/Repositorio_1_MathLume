@@ -2,6 +2,23 @@
 
 Site: https://mathlume.vercel.app/HTML/tela-princ.html
 
+## v1.3 — 30/11/2026 · tela do mini-game fixa
+
+**Problema:** em monitores maiores ou menores, a tela do mini-game rolava para cima e para baixo,
+e era preciso rolar para achar o botão **Sair**. O jogo tinha altura mínima fixa (650px; 560px no Oceano),
+e o menu tinha rolagem interna.
+
+**Correção (vale para todos os temas: Espaço, Oceano, Halloween, Floresta e Cidade)**
+- `CSS/minigamemat-tela-fixa.css` (novo, carregado depois do CSS do tema): a tela tem sempre a altura
+  da janela e não rola mais; os espaços do painel ⚙ acompanham a altura da janela.
+- `JS/tela-fixa.js` (novo): se o menu, a tela de resultado ou o painel ⚙ não couberem na janela,
+  o conteúdo é reduzido na mesma proporção até caber, sem amassar nem cortar botões. Recalcula
+  quando a janela muda de tamanho ou quando algo aparece (ex.: "Tem certeza que deseja sair?").
+  Em janelas minúsculas (menos de 40% de escala) a rolagem volta só como plano B.
+- `HTML/minigamemat.html`: inclui os dois arquivos.
+- Testado nos 5 temas em 1920×1080, 2560×1440, 1366×768, 1280×600, 1024×500, 390×664 e 360×560:
+  menu, confirmação de saída, partida, resultado e painel ⚙ — botão Sair sempre visível e clicável.
+
 ## v1.2 — 18/11/2026 · tela de Carreira
 
 **Cabeçalho**
