@@ -158,7 +158,7 @@ rota('POST', '/api/login', async (req) => {
 rota('POST', '/api/admin/recuperacao', async (req) => {
   limitar('recuperacao:' + ipDe(req), 5, 15 * 60000);
   const email = String((await lerCorpo(req)).email || '').trim().toLowerCase();
-  if (email.length <= 120 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     const usuario = await banco.porEmail(email);
     if (usuario && usuario.papel === 'admin') {
       const token = await banco.criarTokenRecuperacao(usuario.id);
