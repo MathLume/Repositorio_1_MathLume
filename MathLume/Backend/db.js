@@ -245,7 +245,7 @@ async function criarTokenRecuperacao(usuarioId) {
   await pool.query(
     `INSERT INTO recuperacao_senhas
       (usuario_id, token_hash, expira_em)
-     VALUES ($1, $2, now() + interval '15 minutes')`,
+     VALUES ($1, $2, now() + interval '30 minutes')`,
     [usuarioId, tokenHash]
   );
 
