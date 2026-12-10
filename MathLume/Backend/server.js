@@ -104,7 +104,7 @@ function validarNovoUsuario(b) {
   if (usuario.length < 3 || usuario.length > 24) throw new ErroHttp(400, 'O usuário deve ter de 3 a 24 caracteres.');
   if (!/^[\p{L}\p{N}_.-]+$/u.test(usuario)) throw new ErroHttp(400, 'O usuário só pode ter letras, números, ponto, hífen e _ (sem espaços).');
   if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroHttp(400, 'E-mail inválido.');
-  if (senha.length < 6 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter pelo menos 6 caracteres.');
+  if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
   return { usuario, email, senha };
 }
 
