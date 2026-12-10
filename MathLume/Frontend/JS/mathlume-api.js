@@ -105,6 +105,13 @@
       return chamar('GET', '/api/ranking' + (p.length ? '?' + p.join('&') : ''));
     },
 
+    recuperarSenhaAdmin: function (email) {
+      return chamar('POST', '/api/admin/recuperacao', { email: email });
+    },
+    redefinirSenhaAdmin: function (token, senha) {
+      return chamar('POST', '/api/admin/recuperacao/redefinir', { token: token, senha: senha });
+    },
+
     admin: {
       usuarios: function () { return chamar('GET', '/api/admin/usuarios'); },
       criarAdmin: function (nome, email, senha) { return chamar('POST', '/api/admin/usuarios', { usuario: nome, email: email, senha: senha }); },
