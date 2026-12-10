@@ -180,7 +180,7 @@
           <input id="suEmail" type="email" placeholder="seu@email.com" autocomplete="email" required>
           <small class="campo-dica" id="dicaEmail" aria-live="polite"></small>
           <label for="suPass">Senha</label>
-          <input id="suPass" type="password" placeholder="Crie uma senha (mín. 6 caracteres)" minlength="6" autocomplete="new-password" required>
+          <input id="suPass" type="password" placeholder="Crie uma senha (mín. 12 caracteres)" minlength="12" maxlength="100" autocomplete="new-password" required>
           <p class="form-erro" id="erroCadastro" role="alert" hidden></p>
           <button class="btn-main" id="btnCadastrar" type="submit" style="width:100%;margin-top:8px" onclick="somBotao()">Criar usuário</button>
         </form>
@@ -190,11 +190,20 @@
       </div>
 
       <div class="auth-view" id="view-recuperar">
-        <p class="muted" style="margin-bottom:20px">Informe seu e-mail para receber o link de recuperação</p>
+        <p class="muted" style="margin-bottom:20px">Recuperação de senha da conta administrativa.</p>
         <form id="recoverForm">
-          <label for="rcEmail">E-mail</label>
-          <input id="rcEmail" type="email" placeholder="seu@email.com" required>
-          <button class="btn-main" type="submit" style="width:100%;margin-top:8px" onclick="somBotao()">Enviar link</button>
+          <label for="rcEmail">E-mail do administrador</label>
+          <input id="rcEmail" type="email" placeholder="admin@email.com" autocomplete="email" required>
+          <button class="btn-main" id="rcSolicitar" type="submit" style="width:100%;margin-top:8px" onclick="somBotao()">Solicitar recuperação</button>
+          <div id="rcEtapaToken" hidden>
+            <p class="muted" style="margin:14px 0 8px">Ambiente acadêmico: consulte o terminal onde o Backend está rodando. O token aparece no registro [RECUPERACAO_SIMULADA].</p>
+            <label for="rcToken">Token de recuperação</label>
+            <input id="rcToken" type="text" inputmode="text" autocomplete="one-time-code" maxlength="64" pattern="[a-fA-F0-9]{64}" placeholder="Cole o token de 64 caracteres">
+            <label for="rcNovaSenha">Nova senha</label>
+            <input id="rcNovaSenha" type="password" minlength="12" maxlength="100" autocomplete="new-password" placeholder="Mínimo de 12 caracteres">
+            <button class="btn-main" id="rcRedefinir" type="button" style="width:100%;margin-top:8px" onclick="somBotao()">Redefinir senha</button>
+          </div>
+          <p class="form-erro" id="rcMensagem" role="status" aria-live="polite" hidden></p>
         </form>
         <div class="auth-links">
           <button type="button" class="link-btn" data-view="login" onclick="somBotao()">← Voltar ao login</button>
@@ -519,10 +528,54 @@
         if (/e-mail/i.test(err.message)) conferir('email');
       }).then(function () { btn.disabled = false; btn.textContent = 'Criar usuário'; });
     });
-    document.getElementById('recoverForm').addEventListener('submit', function (e) {
+    var recoverForm = document.getElementById('recoverForm');
+    var rcMensagem = document.getElementById('rcMensagem');
+    var rcEtapaToken = document.getElementById('rcEtapaToken');
+    var rcSolicitar = document.getElementById('rcSolicitar');
+    var rcRedefinir = document.getElementById('rcRedefinir');
+
+    recoverForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      alert('A recuperação de senha por e-mail ainda não está disponível. Fale com um administrador para redefinir sua senha.');
-      showView('login');
+      rcMensagem.hidden = true;
+      rcMensagem.textContent = '';
+      rcSolicitar.disabled = true;
+      MathLumeAPI.recuperarSenhaAdmin(document.getElementById('rcEmail').value.trim()).then(function (d) {
+        rcEtapaToken.hidden = false;
+        rcMensagem.className = 'form-erro';
+        rcMensagem.textContent = d.mensagem + ' Se a conta for administrativa, use o token exibido no terminal do Backend.';
+        rcMensagem.hidden = false;
+      }, function (err) {
+        rcMensagem.className = 'form-erro';
+        rcMensagem.textContent = err.message;
+        rcMensagem.hidden = false;
+      }).then(function () { rcSolicitar.disabled = false; });
+    });
+
+    rcRedefinir.addEventListener('click', function () {
+      rcMensagem.hidden = true;
+      var tokenRecuperacao = document.getElementById('rcToken').value.trim();
+      var novaSenha = document.getElementById('rcNovaSenha').value;
+      if (!/^[a-fA-F0-9]{64}$/.test(tokenRecuperacao)) {
+        rcMensagem.textContent = 'Informe o token válido de 64 caracteres.';
+        rcMensagem.hidden = false;
+        return;
+      }
+      if (novaSenha.length < 12 || novaSenha.length > 100) {
+        rcMensagem.textContent = 'A nova senha deve ter de 12 a 100 caracteres.';
+        rcMensagem.hidden = false;
+        return;
+      }
+      rcRedefinir.disabled = true;
+      MathLumeAPI.redefinirSenhaAdmin(tokenRecuperacao, novaSenha).then(function (d) {
+        rcMensagem.className = 'form-erro';
+        rcMensagem.textContent = d.mensagem + ' Você já pode voltar ao login.';
+        rcMensagem.hidden = false;
+        document.getElementById('rcToken').value = '';
+        document.getElementById('rcNovaSenha').value = '';
+      }, function (err) {
+        rcMensagem.textContent = err.message;
+        rcMensagem.hidden = false;
+      }).then(function () { rcRedefinir.disabled = false; });
     });
 
     btnLoginEl.addEventListener('click', function () {
