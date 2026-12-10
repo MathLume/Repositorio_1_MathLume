@@ -154,6 +154,37 @@ rota('POST', '/api/login', async (req) => {
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
+// Recuperação administrativa: resposta genérica para não revelar se um e-mail existe.
+rota('POST', '/api/admin/recuperacao', async (req) => {
+  limitar('recuperacao:' + ipDe(req), 5, 15 * 60000);
+  const email = String((await lerCorpo(req)).email || '').trim().toLowerCase();
+  if (email.length <= 120 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    const usuario = await banco.porEmail(email);
+    if (usuario && usuario.papel === 'admin') {
+      const token = await banco.criarTokenRecuperacao(usuario.id);
+      // Simulação de entrega por e-mail para o ambiente acadêmico; em produção,
+      // substituir por envio real e nunca registrar o token nos logs.
+      console.info('[RECUPERACAO_SIMULADA] Token temporário gerado para administrador:', usuario.email, token);
+    }
+  }
+  return { mensagem: 'Se a conta administrativa existir, as instruções de recuperação serão disponibilizadas.' };
+});
+
+rota('POST', '/api/admin/recuperacao/redefinir', async (req) => {
+  limitar('redefinir:' + ipDe(req), 5, 15 * 60000);
+  const b = await lerCorpo(req);
+  const token = String(b.token || '').trim();
+  const senha = String(b.senha || '');
+  if (!/^[a-f0-9]{64}$/i.test(token)) throw new ErroHttp(400, 'Token inválido ou expirado.');
+  if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
+  try {
+    await banco.redefinirSenhaAdmin(token, senha);
+    return { ok: true, mensagem: 'Senha alterada. Entre novamente com a nova senha.' };
+  } catch (e) {
+    throw new ErroHttp(400, 'Token inválido, expirado ou já utilizado.');
+  }
+});
+
 rota('POST', '/api/logout', async (req) => {
   const h = req.headers.authorization || '';
   if (h.startsWith('Bearer ')) await encerrarSessao(h.slice(7));
