@@ -46,7 +46,7 @@ class ErroHttp extends Error { constructor(status, msg) { super(msg); this.statu
 
 function ipDe(req) {
   if (TRUST_PROXY && req.headers['x-forwarded-for']) return String(req.headers['x-forwarded-for']).split(',')[0].trim();
-  return req.socket.remoteAddress || 'ip';
+  return req.socket.remoteAddress || null;
 }
 
 const limites = new Map();
@@ -95,6 +95,13 @@ async function exigeAdmin(req) {
   if (u.papel !== 'admin') throw new ErroHttp(403, 'Apenas administradores podem fazer isso.');
   return u;
 }
+async function exigePermissao(req, codigo) {
+  const u = await exigeLogin(req);
+  if (!(await banco.temPermissao(u.id, codigo))) {
+    throw new ErroHttp(403, 'Você não tem permissão para realizar esta operação.');
+  }
+  return u;
+}
 
 /* ---------- validações ---------- */
 function validarNovoUsuario(b) {
@@ -119,7 +126,7 @@ async function cadastrar(dados, papel) {
   }
 }
 
-const publico = (u) => ({ id: u.id, usuario: u.usuario, email: u.email, papel: u.papel });
+const publico = (u) => ({ id: u.id, usuario: u.usuario, email: u.email, papel: u.papel, perfil_id: u.perfil_id });
 const int = (v) => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) : NaN);
 
 /* ---------- rotas da API ---------- */
@@ -150,7 +157,18 @@ rota('POST', '/api/login', async (req) => {
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    await banco.gravarAuditoria({
+      atorId: u ? u.id : null, acao: 'login:falha', entidade: 'autenticacao',
+      entidadeId: u ? u.id : null, ip: ipDe(req),
+      dadosDepois: { motivo: 'credenciais_invalidas' }
+    });
+    throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  }
+  await banco.gravarAuditoria({
+    atorId: u.id, acao: 'login:sucesso', entidade: 'autenticacao',
+    entidadeId: u.id, ip: ipDe(req), dadosDepois: { resultado: 'sucesso' }
+  });
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
@@ -182,7 +200,7 @@ rota('POST', '/api/admin/recuperacao/redefinir', async (req) => {
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new ErroHttp(400, 'Token inválido ou expirado.');
   if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
   try {
-    await banco.redefinirSenhaAdmin(token, senha);
+    await banco.redefinirSenhaAdmin(token, senha, ipDe(req));
     return { ok: true, mensagem: 'Senha alterada. Entre novamente com a nova senha.' };
   } catch (e) {
     throw new ErroHttp(400, 'Token inválido, expirado ou já utilizado.');
@@ -201,7 +219,7 @@ rota('PATCH', '/api/me', async (req) => {
   const u = await exigeLogin(req);
   const nome = String((await lerCorpo(req)).usuario || '').trim();
   if (nome.length < 3 || nome.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(nome)) throw new ErroHttp(400, 'Usuário inválido (3 a 24 caracteres, sem espaços).');
-  try { return { usuario: publico(await banco.renomearUsuario(u.id, nome)) }; }
+  try { return { usuario: publico(await banco.renomearUsuario(u.id, nome, u.id, ipDe(req))) }; }
   catch (e) {
     if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Este nome de usuário já está em uso.');
     throw e;
@@ -273,13 +291,13 @@ rota('POST', '/api/loja/comprar', async (req) => {
 
 /* ----- administração ----- */
 rota('GET', '/api/admin/usuarios', async (req) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'usuarios:ler');
   return { usuarios: await banco.listarUsuariosAdmin() };
 });
 
 // Adiciona (quantidade > 0) ou retira (quantidade < 0) Lumes de um usuário.
 rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   const qtd = Number((await lerCorpo(req)).quantidade);
   if (!Number.isInteger(qtd) || qtd === 0 || Math.abs(qtd) > 1000000) throw new ErroHttp(400, 'Informe uma quantidade inteira diferente de zero (até 1.000.000).');
   const lumes = await banco.ajustarLumes(id, qtd);
@@ -288,26 +306,61 @@ rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'usuarios:criar');
   const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'admin');
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
 rota('DELETE', '/api/admin/usuarios/:id', async (req, url, id) => {
-  const adm = await exigeAdmin(req);
+  const adm = await exigePermissao(req, 'usuarios:excluir');
   if (id === adm.id) throw new ErroHttp(400, 'Você não pode excluir a sua própria conta.');
-  if (!(await banco.excluirUsuario(id))) throw new ErroHttp(404, 'Usuário não encontrado.');
+  if (!(await banco.excluirUsuario(id, adm.id, ipDe(req)))) throw new ErroHttp(404, 'Usuário não encontrado.');
   return { ok: true };
 });
 
+rota('POST', '/api/admin/usuarios/:id/restaurar', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'usuarios:restaurar');
+  if (!(await banco.restaurarUsuario(id, adm.id, ipDe(req)))) throw new ErroHttp(404, 'Usuário excluído não encontrado.');
+  return { ok: true };
+});
+
+rota('GET', '/api/admin/auditoria', async (req, url) => {
+  await exigePermissao(req, 'auditoria:ler');
+  return banco.listarAuditoria({
+    inicio: url.searchParams.get('inicio'),
+    fim: url.searchParams.get('fim'),
+    atorId: url.searchParams.get('usuario'),
+    acao: url.searchParams.get('acao'),
+    pagina: url.searchParams.get('pagina'),
+    limite: url.searchParams.get('limite')
+  });
+});
+
+rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
+  await exigePermissao(req, 'auditoria:exportar');
+  const resultado = await banco.listarAuditoria({
+    inicio: url.searchParams.get('inicio'),
+    fim: url.searchParams.get('fim'),
+    atorId: url.searchParams.get('usuario'),
+    acao: url.searchParams.get('acao'),
+    pagina: 1,
+    limite: 10000,
+    exportar: true
+  });
+  const colunas = ['id', 'ocorrido_em', 'ator', 'perfil', 'acao', 'entidade', 'entidade_id', 'ip', 'dados_antes', 'dados_depois'];
+  const celula = (v) => '"' + String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v).replace(/"/g, '""') + '"';
+  const csv = [colunas.join(';'), ...resultado.itens.map((item) => colunas.map((k) => celula(item[k])).join(';'))].join('\n');
+  return { csv };
+});
+
 rota('DELETE', '/api/admin/usuarios/:id/pontuacoes', async (req, url, id) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   await banco.zerarPontuacoesUsuario(id);
   return { ok: true };
 });
 
 rota('DELETE', '/api/admin/pontuacoes', async (req) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   await banco.zerarTodasPontuacoes();
   return { ok: true };
 });
@@ -321,6 +374,14 @@ async function tratarApi(req, res, url) {
       const m = r.re.exec(url.pathname);
       if (m && r.metodo === req.method) {
         const saida = await r.fn(req, url, ...m.slice(1));
+        if (saida && typeof saida.csv === 'string') {
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="mathlume-auditoria.csv"',
+            'Cache-Control': 'no-store'
+          });
+          return res.end(saida.csv);
+        }
         return saida && saida.corpo ? responder(res, saida.status || 200, saida.corpo) : responder(res, 200, saida);
       }
     }
