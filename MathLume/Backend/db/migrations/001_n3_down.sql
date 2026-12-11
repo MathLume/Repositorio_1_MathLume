@@ -12,4 +12,6 @@ DROP TABLE IF EXISTS perfil_permissoes;
 DROP TABLE IF EXISTS permissoes;
 DROP TABLE IF EXISTS perfis;
 
+DELETE FROM schema_migrations WHERE versao = '001_n3';
+
 COMMIT;
