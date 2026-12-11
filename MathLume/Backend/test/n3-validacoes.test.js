@@ -119,3 +119,11 @@ test('valida atualização administrativa de usuário', () => {
 test('rejeita perfil inválido em atualização', () => {
   assert.throws(() => validacoes.validarAtualizacaoUsuario({usuario:'operador_2',email:'operador@example.test',perfil:'root'}), /Perfil inválido/);
 });
+
+test('valida atualização própria com e-mail normalizado', () => {
+  const r = validacoes.validarAtualizacaoPropria({usuario:'meu_usuario',email:'MEU@example.test'});
+  assert.equal(r.email, 'meu@example.test');
+});
+test('rejeita e-mail inválido em atualização própria', () => {
+  assert.throws(() => validacoes.validarAtualizacaoPropria({usuario:'meu_usuario',email:'email-invalido'}), /E-mail inválido/);
+});
