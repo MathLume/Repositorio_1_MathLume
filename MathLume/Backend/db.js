@@ -379,6 +379,29 @@ async function ajustarLumes(usuarioId, quantidade) {
   return r ? r.lumes : null;
 }
 
+function listarUsuariosPublico() {
+  return q(
+    `SELECT u.id, u.usuario, p.nome AS perfil, u.lumes,
+            ${DATA('u.criado_em')} AS criado_em
+       FROM usuarios u
+       JOIN perfis p ON p.id = u.perfil_id
+      WHERE u.excluido_em IS NULL
+      ORDER BY u.usuario
+      LIMIT 100`
+  );
+}
+
+async function usuarioPublicoPorId(id) {
+  return um(
+    `SELECT u.id, u.usuario, p.nome AS perfil, u.lumes,
+            ${DATA('u.criado_em')} AS criado_em
+       FROM usuarios u
+       JOIN perfis p ON p.id = u.perfil_id
+      WHERE u.id = $1 AND u.excluido_em IS NULL`,
+    [String(id)]
+  );
+}
+
 function listarUsuariosAdmin() {
   return q(
     `SELECT u.id, u.usuario, u.email, u.papel, u.perfil_id,
@@ -648,6 +671,8 @@ module.exports = {
   zerarPontuacoesUsuario,
   zerarTodasPontuacoes,
   ranking,
+  listarUsuariosPublico,
+  usuarioPublicoPorId,
   listarUsuariosAdmin,
   saldoLumes,
   gastarLumes,
