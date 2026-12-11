@@ -119,8 +119,8 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Testes unitários para validação de cadastro, senha, token e pontuação.
 - Testes de integração com PostgreSQL para recuperação, expiração, uso único, hash, rollback de auditoria, exclusão lógica/restauração, SQL injection, permissões e desempenho.
 - Testes HTTP verificam 401 sem autenticação, 403 para visitante/operador e 200 para administrador.
-- A consulta de auditoria com 10.000 eventos mediu 1,90–2,79 ms em execuções CI observadas (limite: 500 ms).
-- Em uma execução CI concluída, 61 testes passaram e 0 falharam; foram observados 85,93% de cobertura de linhas em `db.js`, 100% em `validacoes.js` e 100% em `seguranca.js`.
+- A consulta de auditoria com 10.000 eventos mediu 1,86–2,79 ms em execuções CI observadas (limite: 500 ms).
+- Em uma execução CI concluída, 62 testes passaram e 0 falharam; foram observados 85,93% de cobertura de linhas em `db.js`, 100% em `validacoes.js` e 100% em `seguranca.js`.
 - O script de cobertura exige pelo menos 70% de linhas em cada um desses três módulos N3.
 - Workflow: `.github/workflows/n3-ci.yml`; inclui PostgreSQL, migrations, seed, EXPLAIN, testes, cobertura, DOWN/UP, Gitleaks e `npm audit`.
 - A CI já passou em commits anteriores da branch; alterações posteriores continuam sendo revalidadas após cada ajuste.
