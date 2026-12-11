@@ -104,7 +104,7 @@ function tratarUnico(e) {
 
 // Com senha_hash (usado no login). Não devolva isto para o navegador.
 const porEmail   = (email) => um('SELECT ' + COLS_USUARIO + ', senha_hash FROM usuarios WHERE lower(email) = lower($1) AND excluido_em IS NULL', [email]);
-const porUsuario = (nome)  => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE lower(usuario) = lower($1) AND excluido_em IS NULL', [nome]);
+const porUsuario = (nome)  => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE lower(usuario) = lower($1)', [nome]);
 const porId      = (id)    => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE id = $1 AND excluido_em IS NULL', [String(id)]);
 const contaAdmins = async () => (await um("SELECT count(*)::int AS n FROM usuarios WHERE papel = 'admin' AND excluido_em IS NULL")).n;
 
