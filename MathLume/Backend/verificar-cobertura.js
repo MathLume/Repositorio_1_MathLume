@@ -4,7 +4,7 @@ const { spawnSync } = require('node:child_process');
 
 const resultado = spawnSync(
   process.execPath,
-  ['--experimental-test-coverage', '--test'],
+  ['--experimental-test-coverage', '--test', '--test-concurrency=1'],
   { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] }
 );
 
