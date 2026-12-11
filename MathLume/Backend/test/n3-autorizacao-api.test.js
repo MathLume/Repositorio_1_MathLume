@@ -175,13 +175,14 @@ test('API: operador edita somente o próprio registro; visitante não edita', { 
   const atualizada = await fetch(base + '/api/me', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + tokenOperador, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ usuario: 'n3_teste_2_self' })
+    body: JSON.stringify({ usuario: 'n3_teste_2_self', email: 'n3_teste_2_self@example.test' })
   });
   assert.equal(atualizada.status, 200);
+  assert.ok(await banco.porEmail('n3_teste_2_self@example.test'));
   const restaurada = await fetch(base + '/api/me', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + tokenOperador, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ usuario: 'n3_teste_2' })
+    body: JSON.stringify({ usuario: 'n3_teste_2', email: 'n3_teste_2@example.test' })
   });
   assert.equal(restaurada.status, 200);
 
