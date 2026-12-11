@@ -393,7 +393,7 @@ rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
   };
   const celula = (v) => {
     const bruto = String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v);
-    const seguro = /^[\\s]*[=+@-]/.test(bruto) ? "'" + bruto : bruto;
+    const seguro = /^[\s]*[=+@-]/.test(bruto) ? "'" + bruto : bruto;
     return '"' + seguro.replace(/"/g, '""') + '"';
   };
   const csv = [
