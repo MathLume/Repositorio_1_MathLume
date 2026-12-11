@@ -174,3 +174,21 @@ test('integração: não permite remover o último administrador', { skip: !temB
     /último administrador/
   );
 });
+
+test('integração: permissões respeitam a matriz oficial dos três perfis', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail('n3_teste_1@example.test');
+  const operador = await banco.porEmail('n3_teste_2@example.test');
+  const visitante = await banco.porEmail('n3_teste_5@example.test');
+  for (const usuario of [admin, operador, visitante]) {
+    assert.equal(await banco.temPermissao(usuario.id, 'usuarios:ler'), true);
+    assert.equal(await banco.temPermissao(usuario.id, 'recuperacao:solicitar'), true);
+  }
+  assert.equal(await banco.temPermissao(operador.id, 'usuarios:criar'), true);
+  assert.equal(await banco.temPermissao(operador.id, 'usuarios:alterar_proprio'), true);
+  assert.equal(await banco.temPermissao(operador.id, 'usuarios:excluir'), false);
+  assert.equal(await banco.temPermissao(operador.id, 'auditoria:ler'), false);
+  assert.equal(await banco.temPermissao(visitante.id, 'usuarios:criar'), false);
+  assert.equal(await banco.temPermissao(visitante.id, 'usuarios:alterar_proprio'), false);
+  assert.equal(await banco.temPermissao(visitante.id, 'perfis:gerenciar'), false);
+  assert.equal(await banco.temPermissao(admin.id, 'perfis:gerenciar'), true);
+});
