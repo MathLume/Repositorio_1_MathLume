@@ -79,3 +79,33 @@ test.after(async () => {
   }
   if (banco) await banco.fechar();
 });
+
+test('API: exportação CSV é restrita e mascara dados sensíveis e fórmulas', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail('n3_teste_1@example.test');
+  await banco.gravarAuditoria({
+    atorId: admin.id,
+    acao: 'teste:csv',
+    entidade: 'teste',
+    entidadeId: '=2+2',
+    ip: '192.0.2.123',
+    dadosDepois: { email: 'maria@example.test', token: 'segredo-temporario', valor: '=1+1' }
+  });
+  const visitante = await tokenDo('n3_teste_5@example.test');
+  const negada = await fetch(base + '/api/admin/auditoria/exportar?acao=teste%3Acsv', {
+    headers: { Authorization: 'Bearer ' + visitante }
+  });
+  assert.equal(negada.status, 403);
+
+  const tokenAdmin = await banco.criarSessao(admin.id);
+  const resposta = await fetch(base + '/api/admin/auditoria/exportar?acao=teste%3Acsv', {
+    headers: { Authorization: 'Bearer ' + tokenAdmin }
+  });
+  assert.equal(resposta.status, 200);
+  assert.match(resposta.headers.get('content-type'), /text\/csv/);
+  const csv = await resposta.text();
+  assert.match(csv, /'=2\+2/);
+  assert.match(csv, /m\*\*\*@example\.test/);
+  assert.match(csv, /192\.0\.2\.\*\*\*/);
+  assert.match(csv, /\[redigido\]/);
+  assert.doesNotMatch(csv, /segredo-temporario/);
+});
