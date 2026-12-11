@@ -77,5 +77,58 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 
 ## 6. Situação e evidências
 - Branch N3 criada a partir de `main`; comparação em 11/12: branch sem commits atrás da base.
-- O histórico contém 8 commits N3 anteriores ao trabalho de 11/12; a correção de log de produção foi registrada em commit adicional.
+- Na inspeção inicial de 11/12, a branch estava 8 commits à frente de main. O trabalho subsequente acrescentou commits atômicos de diagnóstico, banco, API, segurança e testes, todos ainda isolados na branch N3.
 - Este diagnóstico descreve a base encontrada e não declara concluídas as Partes B a H.
+
+## 7. Parte B — Modelagem e banco de dados
+
+- DER: `docs/n3/der-n3.md`.
+- Migration UP/DOWN: `MathLume/Backend/db/migrations/001_n3_up.sql` e `001_n3_down.sql`.
+- A migration cria perfis, permissões, relação N:N, referência de perfil no usuário, exclusão lógica e auditoria.
+- Restrições: PKs, FKs, UNIQUE, NOT NULL e CHECK para nomes de perfil, códigos de permissão, ação/entidade e objetos JSONB.
+- A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade; o desvio está explicado no DER.
+- Seed: 3 perfis, 10 usuários sintéticos, 20 pontuações e 30 eventos iniciais de auditoria, mais 10.000 eventos de benchmark.
+- Índices de auditoria: período, ator, ação, entidade e índice composto ator/ação/período.
+- Consultas analíticas: `db/consultas.sql`; comparação EXPLAIN antes/depois: `db/benchmark.sql`.
+- Teste de rollback: a alteração do usuário e o evento de auditoria usam a mesma transação; uma falha ao gravar IP inválido força rollback e preserva o nome anterior.
+- A migration é aplicada uma única vez por versão, sob advisory lock, e a CI valida DOWN seguido de UP.
+
+## 8. Parte C — Perfis, permissões, CRUD e auditoria
+
+- Perfis cadastrados: administrador, operador e visitante.
+- A autorização é verificada no backend por `exigePermissao()`; ausência de sessão retorna 401 e falta de permissão retorna 403.
+- O administrador recebe o conjunto completo de permissões. A matriz de operador e visitante está pendente de confirmação da matriz oficial da atividade; não foram atribuídas permissões por suposição.
+- Cadastro de usuário e alteração de nome, exclusão lógica, restauração e redefinição de senha geram eventos de auditoria na mesma transação da alteração.
+- Login bem-sucedido e falha de login também são registrados.
+- Consulta de auditoria suporta período, usuário, ação e paginação; exportação CSV exige `auditoria:exportar` e mascara e-mail/IP.
+- Endpoints administrativos de perfil permitem consultar e atualizar associações de permissões; o perfil administrador não pode ser desprovido de suas permissões.
+
+## 9. Parte D — Segurança, STRIDE e LGPD
+
+- Matriz STRIDE e inventário preliminar: `docs/n3/seguranca-stride-lgpd.md`.
+- Simulação de SQL injection no filtro de auditoria: entrada é tratada como parâmetro literal e não altera a consulta.
+- Simulação de IDOR: API test verifica 403 para visitante e operador sem permissão; chamada sem sessão verifica 401.
+- Variante B: testes cobrem token válido, expirado, reutilizado e persistência apenas do hash.
+- CSV mascara e-mail e IP; senha e token em texto puro não entram nos dados de auditoria.
+- `.env` está no `.gitignore`; `.env.example` contém apenas placeholders.
+- A CI inclui auditoria de dependências e varredura do histórico Git por segredos. A execução final dessas etapas deve estar verde no PR.
+
+## 10. Parte E — Testes automatizados e CI
+
+- Testes unitários para validação de cadastro, senha, token e pontuação.
+- Testes de integração com PostgreSQL para recuperação, expiração, uso único, hash, rollback de auditoria, exclusão lógica/restauração, SQL injection, permissões e desempenho.
+- Testes HTTP verificam 401 sem autenticação, 403 para visitante/operador e 200 para administrador.
+- A consulta de auditoria é medida com 10.000 eventos e deve ficar abaixo de 500 ms.
+- A cobertura de linhas de `validacoes.js` tem gate mínimo de 70%.
+- Workflow: `.github/workflows/n3-ci.yml`; inclui PostgreSQL, migrations, seed, EXPLAIN, testes, cobertura, DOWN/UP, Gitleaks e `npm audit`.
+- A CI já passou em commits anteriores da branch; alterações posteriores continuam sendo revalidadas após cada ajuste.
+
+## 11. Partes F, G e H — pendências de entrega
+
+- Abrir PR único em rascunho para `main`, sem mesclar.
+- Registrar três decisões técnicas no PR.
+- Completar a matriz oficial de permissões de operador/visitante.
+- Atualizar o README com comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
+- Preparar roteiro do vídeo de 5–8 minutos e realizar gravação com tela e voz.
+- Criar a tag `n3-entrega` no último commit em 13/12/2026.
+- Conferir a distribuição dos commits em quatro dias distintos (10, 11, 12 e 13/12).
