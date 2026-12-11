@@ -39,6 +39,9 @@ function validarPontuacao(b) {
   if (!['finito', 'infinito'].includes(b.modo) || !['facil', 'medio', 'dificil'].includes(b.dificuldade)) {
     throw new Error('Modo ou dificuldade inválidos.');
   }
+  if (b.venceu != null && typeof b.venceu !== 'boolean') {
+    throw new Error('Campo venceu deve ser booleano.');
+  }
   if (pontos > acertos * 60 || pontos > 1000000 || nivel > 1000 || combo > acertos) {
     throw new Error('Pontuação inconsistente.');
   }
@@ -49,7 +52,7 @@ function validarPontuacao(b) {
     acertos,
     modo: b.modo,
     dificuldade: b.dificuldade,
-    venceu: !!b.venceu,
+    venceu: b.venceu === true,
     erros,
     duracaoSeg: duracao
   };
