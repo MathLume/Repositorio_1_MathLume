@@ -7,7 +7,9 @@
     "start": "node server.js",
     "criar-admin": "node criar-admin.js",
     "importar-json": "node importar-json.js",
-    "db:migrate": "node migrar.js"
+    "db:migrate": "node migrar.js",
+    "test": "node --test",
+    "test:coverage": "node --experimental-test-coverage --test"
   },
   "dependencies": {
     "nodemailer": "^10.5.0",
