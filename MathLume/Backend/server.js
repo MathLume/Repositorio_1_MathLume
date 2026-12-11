@@ -377,7 +377,12 @@ rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
     if (Array.isArray(valor)) return valor.map(mascararDados);
     if (!valor || typeof valor !== 'object') return valor;
     return Object.fromEntries(Object.entries(valor).map(([chave, dado]) => [
-      chave, /email/i.test(chave) && typeof dado === 'string' ? mascararEmail(dado) : mascararDados(dado)
+      chave,
+      /senha|token|secret|authorization|password/i.test(chave)
+        ? '[redigido]'
+        : /email/i.test(chave) && typeof dado === 'string'
+          ? mascararEmail(dado)
+          : mascararDados(dado)
     ]));
   };
   const mascararIp = (ip) => {
@@ -386,7 +391,11 @@ rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
     if (texto.includes('.')) return texto.split('.').slice(0, 3).join('.') + '.***';
     return texto.split(':').slice(0, 3).join(':') + ':***';
   };
-  const celula = (v) => '"' + String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v).replace(/"/g, '""') + '"';
+  const celula = (v) => {
+    const bruto = String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v);
+    const seguro = /^[\\s]*[=+@-]/.test(bruto) ? "'" + bruto : bruto;
+    return '"' + seguro.replace(/"/g, '""') + '"';
+  };
   const csv = [
     colunas.join(';'),
     ...resultado.itens.map((item) => colunas.map((k) => {
