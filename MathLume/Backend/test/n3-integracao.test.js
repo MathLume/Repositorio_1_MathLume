@@ -226,3 +226,20 @@ test('integração: criação de usuário e evento de auditoria são atômicos',
   }));
   assert.equal(await banco.porEmail(emailFalha), null);
 });
+
+test('integração: filtros de auditoria por período, ator, ação e paginação', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  const resultado = await banco.listarAuditoria({
+    inicio: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+    fim: new Date(Date.now() + 60 * 1000).toISOString(),
+    atorId: admin.id,
+    acao: 'usuario:alterar',
+    pagina: 1,
+    limite: 5
+  });
+  assert.ok(resultado.total > 0);
+  assert.ok(resultado.itens.length <= 5);
+  assert.equal(resultado.pagina, 1);
+  assert.equal(resultado.limite, 5);
+  assert.ok(resultado.itens.every((item) => item.ator_id === admin.id && item.acao === 'usuario:alterar'));
+});
