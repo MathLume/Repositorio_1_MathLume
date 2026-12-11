@@ -356,8 +356,33 @@ rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
     exportar: true
   });
   const colunas = ['id', 'ocorrido_em', 'ator', 'perfil', 'acao', 'entidade', 'entidade_id', 'ip', 'dados_antes', 'dados_depois'];
+  const mascararEmail = (email) => {
+    const partes = String(email).split('@');
+    if (partes.length !== 2) return '[mascarado]';
+    return partes[0].slice(0, 1) + '***@' + partes[1];
+  };
+  const mascararDados = (valor) => {
+    if (Array.isArray(valor)) return valor.map(mascararDados);
+    if (!valor || typeof valor !== 'object') return valor;
+    return Object.fromEntries(Object.entries(valor).map(([chave, dado]) => [
+      chave, /email/i.test(chave) && typeof dado === 'string' ? mascararEmail(dado) : mascararDados(dado)
+    ]));
+  };
+  const mascararIp = (ip) => {
+    if (!ip) return '';
+    const texto = String(ip);
+    if (texto.includes('.')) return texto.split('.').slice(0, 3).join('.') + '.***';
+    return texto.split(':').slice(0, 3).join(':') + ':***';
+  };
   const celula = (v) => '"' + String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v).replace(/"/g, '""') + '"';
-  const csv = [colunas.join(';'), ...resultado.itens.map((item) => colunas.map((k) => celula(item[k])).join(';'))].join('\n');
+  const csv = [
+    colunas.join(';'),
+    ...resultado.itens.map((item) => colunas.map((k) => {
+      if (k === 'ip') return celula(mascararIp(item.ip));
+      if (k === 'dados_antes' || k === 'dados_depois') return celula(mascararDados(item[k]));
+      return celula(item[k]);
+    }).join(';'))
+  ].join('\n');
   return { csv };
 });
 
