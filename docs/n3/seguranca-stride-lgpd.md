@@ -49,4 +49,4 @@ A exportação CSV mascara e-mails (ex.: primeira letra + asteriscos + domínio)
 ## 5. Verificações pendentes
 - Executar `npm audit --audit-level=high` no pipeline e registrar o resultado.
 - Fazer varredura de segredos no histórico Git e guardar evidência.
-- A consulta de auditoria com 10 mil eventos mediu 1,90–2,79 ms em uma execução CI concluída (limite: 500 ms).
+- A consulta de auditoria com 10 mil eventos mediu 1,86–2,79 ms em uma execução CI concluída (limite: 500 ms).
