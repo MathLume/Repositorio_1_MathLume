@@ -106,3 +106,7 @@ test('hash é determinístico para o mesmo token', () => {
 test('hash não armazena o token em texto puro', () => {
   assert.notEqual(hashToken('token-teste'), 'token-teste');
 });
+
+test('rejeita resultado de vitória que não seja booleano', () => {
+  assert.throws(() => validacoes.validarPontuacao({pontos:0,nivel:1,comboMax:0,acertos:0,modo:'finito',dificuldade:'facil',venceu:'false'}), /booleano/);
+});
