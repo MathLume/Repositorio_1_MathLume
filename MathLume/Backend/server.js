@@ -162,9 +162,13 @@ rota('POST', '/api/admin/recuperacao', async (req) => {
     const usuario = await banco.porEmail(email);
     if (usuario && usuario.papel === 'admin') {
       const token = await banco.criarTokenRecuperacao(usuario.id);
-      // Simulação de entrega por e-mail para o ambiente acadêmico; em produção,
-      // substituir por envio real e nunca registrar o token nos logs.
-      console.info('[RECUPERACAO_SIMULADA] Token temporário gerado para administrador:', usuario.email, token);
+      // Simulação acadêmica: o token só pode aparecer em ambiente não produtivo.
+      // Em produção, registra-se apenas que a solicitação foi processada, sem segredo ou dado pessoal.
+      if (process.env.NODE_ENV === 'production') {
+        console.info('[RECUPERACAO_SIMULADA] Solicitação processada para conta administrativa.');
+      } else {
+        console.info('[RECUPERACAO_SIMULADA][DESENVOLVIMENTO] Token temporário gerado para teste:', token);
+      }
     }
   }
   return { mensagem: 'Se a conta administrativa existir, as instruções de recuperação serão disponibilizadas.' };
