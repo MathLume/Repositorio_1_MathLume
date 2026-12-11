@@ -9,7 +9,7 @@
     "importar-json": "node importar-json.js",
     "db:migrate": "node migrar.js",
     "test": "node --test",
-    "test:coverage": "node --experimental-test-coverage --test"
+    "test:coverage": "node verificar-cobertura.js"
   },
   "dependencies": {
     "nodemailer": "^10.5.0",
