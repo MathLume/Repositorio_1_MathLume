@@ -54,6 +54,22 @@ SELECT
 FROM generate_series(1, 30) AS g(n)
 ON CONFLICT (id) DO NOTHING;
 
+-- Massa adicional para avaliar a consulta com 10 mil eventos de auditoria.
+INSERT INTO auditoria
+  (id, ator_id, acao, entidade, entidade_id, ocorrido_em, ip, dados_antes, dados_depois)
+SELECT
+  910000 + g.n,
+  'n3seed' || lpad(((g.n - 1) % 10 + 1)::text, 10, '0'),
+  'auditoria:benchmark',
+  'n3_benchmark',
+  'benchmark-' || g.n,
+  now() - (g.n || ' seconds')::interval,
+  ('198.51.100.' || ((g.n - 1) % 254 + 1))::inet,
+  jsonb_build_object('sequencia', g.n),
+  jsonb_build_object('processado', true)
+FROM generate_series(1, 10000) AS g(n)
+ON CONFLICT (id) DO NOTHING;
+
 SELECT setval(
   pg_get_serial_sequence('auditoria', 'id'),
   GREATEST(COALESCE((SELECT max(id) FROM auditoria), 1), 1),
