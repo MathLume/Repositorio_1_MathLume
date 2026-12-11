@@ -372,6 +372,69 @@ async function temPermissao(usuarioId, codigo) {
   ));
 }
 
+async function listarPerfisPermissoes() {
+  return q(
+    `SELECT p.id, p.nome, p.descricao,
+            COALESCE(array_agg(pe.codigo ORDER BY pe.codigo)
+              FILTER (WHERE pe.codigo IS NOT NULL), ARRAY[]::varchar[]) AS permissoes
+       FROM perfis p
+       LEFT JOIN perfil_permissoes pp ON pp.perfil_id = p.id
+       LEFT JOIN permissoes pe ON pe.id = pp.permissao_id
+      GROUP BY p.id
+      ORDER BY p.id`
+  );
+}
+
+async function definirPermissoesPerfil(perfilId, codigos, atorId, ip) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const perfil = await client.query(
+      'SELECT id, nome FROM perfis WHERE id = $1 FOR UPDATE',
+      [perfilId]
+    );
+    if (!perfil.rowCount) { await client.query('COMMIT'); return null; }
+    if (perfil.rows[0].nome === 'administrador') {
+      throw new Error('As permissões do administrador são protegidas.');
+    }
+    const existentes = await client.query(
+      'SELECT codigo FROM permissoes WHERE codigo = ANY($1::varchar[])',
+      [codigos]
+    );
+    if (existentes.rowCount !== codigos.length) {
+      throw new Error('Uma ou mais permissões informadas não existem.');
+    }
+    const antes = await client.query(
+      `SELECT pe.codigo FROM perfil_permissoes pp
+        JOIN permissoes pe ON pe.id = pp.permissao_id
+       WHERE pp.perfil_id = $1 ORDER BY pe.codigo`,
+      [perfilId]
+    );
+    await client.query('DELETE FROM perfil_permissoes WHERE perfil_id = $1', [perfilId]);
+    if (codigos.length) {
+      await client.query(
+        `INSERT INTO perfil_permissoes (perfil_id, permissao_id)
+         SELECT $1, id FROM permissoes WHERE codigo = ANY($2::varchar[])`,
+        [perfilId, codigos]
+      );
+    }
+    await gravarAuditoria({
+      atorId,
+      acao: 'perfil:permissoes_alterar',
+      entidade: 'perfis',
+      entidadeId: perfilId,
+      ip,
+      dadosAntes: { permissoes: antes.rows.map((r) => r.codigo) },
+      dadosDepois: { permissoes: [...codigos].sort() }
+    }, client);
+    await client.query('COMMIT');
+    return true;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+}
+
 async function listarAuditoria(filtros = {}) {
   const condicoes = [];
   const params = [];
@@ -521,6 +584,8 @@ module.exports = {
   temPermissao,
   gravarAuditoria,
   listarAuditoria,
+  listarPerfisPermissoes,
+  definirPermissoesPerfil,
   adicionarPontuacao,
   zerarPontuacoesUsuario,
   zerarTodasPontuacoes,
