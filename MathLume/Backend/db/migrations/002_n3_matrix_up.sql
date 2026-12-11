@@ -5,6 +5,14 @@ INSERT INTO permissoes (codigo, descricao)
 VALUES ('usuarios:alterar_proprio', 'Editar somente o próprio registro de usuário.')
 ON CONFLICT (codigo) DO NOTHING;
 
+-- O administrador também pode editar o próprio registro.
+INSERT INTO perfil_permissoes (perfil_id, permissao_id)
+SELECT p.id, pe.id
+FROM perfis p
+JOIN permissoes pe ON pe.codigo = 'usuarios:alterar_proprio'
+WHERE p.nome = 'administrador'
+ON CONFLICT DO NOTHING;
+
 -- Visitante: somente listar e visualizar a EP (e consultar pontuações públicas).
 INSERT INTO perfil_permissoes (perfil_id, permissao_id)
 SELECT p.id, pe.id
