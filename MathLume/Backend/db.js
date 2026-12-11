@@ -43,6 +43,32 @@ const COLS_USUARIO = 'id, usuario, email, papel, ' + DATA('criado_em') + ' AS cr
 /* ---------- inicialização ---------- */
 async function iniciar() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+
+  // Serializa a aplicação da migration para evitar duas instâncias Vercel
+  // tentando criar as mesmas tabelas simultaneamente.
+  const client = await pool.connect();
+  const lockId = 2026121101;
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [lockId]);
+    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      versao VARCHAR(40) PRIMARY KEY,
+      aplicada_em TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    const aplicada = await client.query(
+      'SELECT 1 FROM schema_migrations WHERE versao = $1',
+      ['001_n3']
+    );
+    if (!aplicada.rowCount) {
+      const migration = fs.readFileSync(
+        path.join(__dirname, 'db', 'migrations', '001_n3_up.sql'),
+        'utf8'
+      );
+      await client.query(migration);
+    }
+  } finally {
+    await client.query('SELECT pg_advisory_unlock($1)', [lockId]);
+    client.release();
+  }
 }
 const fechar = () => pool.end();
 
