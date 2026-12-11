@@ -307,7 +307,10 @@ async function ajustarLumes(usuarioId, quantidade) {
 
 function listarUsuariosAdmin() {
   return q(
-    `SELECT u.id, u.usuario, u.email, u.papel, u.lumes, ${DATA('u.criado_em')} AS criado_em,
+    `SELECT u.id, u.usuario, u.email, u.papel, u.perfil_id,
+            (SELECT nome FROM perfis WHERE id = u.perfil_id) AS perfil,
+            (u.excluido_em IS NOT NULL) AS excluido,
+            u.lumes, ${DATA('u.criado_em')} AS criado_em,
             count(p.id)::int AS partidas, COALESCE(max(p.pontos), 0)::int AS melhor
        FROM usuarios u
        LEFT JOIN pontuacoes p ON p.usuario_id = u.id
@@ -492,7 +495,8 @@ module.exports = {
   if (filtros.acao) adicionar('a.acao = ?', filtros.acao);
   const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
   const pagina = Math.max(1, Number(filtros.pagina) || 1);
-  const limite = Math.min(100, Math.max(1, Number(filtros.limite) || 20));
+  const limiteMaximo = filtros.exportar ? 10000 : 100;
+  const limite = Math.min(limiteMaximo, Math.max(1, Number(filtros.limite) || 20));
   const offset = (pagina - 1) * limite;
   const count = await um(
     `SELECT count(*)::int AS total FROM auditoria a ${where}`,
