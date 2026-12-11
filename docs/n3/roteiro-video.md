@@ -2,7 +2,7 @@
 
 **Formato:** gravação de tela com narração da responsável.  
 **Duração planejada:** aproximadamente 7 minutos.  
-**Antes de gravar:** usar somente ambiente de teste; esconder connection strings, tokens e senhas; confirmar a matriz oficial de permissões.
+**Antes de gravar:** usar somente ambiente de teste; esconder connection strings, tokens e senhas; mostrar a matriz oficial de permissões já aplicada.
 
 | Tempo | Tela / demonstração | Narração sugerida |
 |---|---|---|
