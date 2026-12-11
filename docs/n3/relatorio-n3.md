@@ -83,7 +83,7 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 ## 7. Parte B — Modelagem e banco de dados
 
 - DER: `docs/n3/der-n3.md`.
-- Migration UP/DOWN: `MathLume/Backend/db/migrations/001_n3_up.sql` e `001_n3_down.sql`.
+- Migrations UP/DOWN: `001_n3_up.sql`/ `001_n3_down.sql` (estrutura) e `002_n3_matrix_up.sql`/ `002_n3_matrix_down.sql` (matriz oficial), em `MathLume/Backend/db/migrations/`.
 - A migration cria perfis, permissões, relação N:N, referência de perfil no usuário, exclusão lógica e auditoria.
 - Restrições: PKs, FKs, UNIQUE, NOT NULL e CHECK para nomes de perfil, códigos de permissão, ação/entidade e objetos JSONB.
 - A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade; o desvio está explicado no DER.
