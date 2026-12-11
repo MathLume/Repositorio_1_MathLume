@@ -194,3 +194,22 @@ test('integração: permissões respeitam a matriz oficial dos três perfis', { 
   assert.equal(await banco.temPermissao(admin.id, 'perfis:gerenciar'), true);
   assert.equal(await banco.temPermissao(admin.id, 'usuarios:alterar_proprio'), true);
 });
+
+test('integração: criação de usuário e evento de auditoria são atômicos', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  const sufixo = Date.now().toString(36);
+  const criado = await banco.criarUsuario({
+    usuario: 'n3_criado_' + sufixo,
+    email: 'n3_criado_' + sufixo + '@example.test',
+    senha: 'SenhaCriacao!2026',
+    papel: 'visitante',
+    atorId: admin.id,
+    ip: '127.0.0.1'
+  });
+  const evento = await banco.pool.query(
+    "SELECT id, dados_depois FROM auditoria WHERE ator_id = $1 AND entidade_id = $2 AND acao = 'usuario:criar' ORDER BY id DESC LIMIT 1",
+    [admin.id, criado.id]
+  );
+  assert.equal(evento.rowCount, 1);
+  assert.equal(evento.rows[0].dados_depois.perfil, 'visitante');
+});
