@@ -90,6 +90,7 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Seed: 3 perfis, 10 usuários sintéticos, 20 pontuações e 30 eventos iniciais de auditoria, mais 10.000 eventos de benchmark.
 - Índices de auditoria: período, ator, ação, entidade e índice composto ator/ação/período.
 - Consultas analíticas: `db/consultas.sql`; comparação EXPLAIN antes/depois: `db/benchmark.sql`.
+- Plano observado em CI com 10 mil eventos: antes, Seq Scan com 1,680 ms; depois, Index Scan usando `auditoria_ator_acao_periodo_idx`, com 0,035 ms. A consulta pela API mediu entre 2,11 e 2,79 ms, abaixo do limite de 500 ms.
 - Teste de rollback: a alteração do usuário e o evento de auditoria usam a mesma transação; uma falha ao gravar IP inválido força rollback e preserva o nome anterior.
 - A migration é aplicada uma única vez por versão, sob advisory lock, e a CI valida DOWN seguido de UP.
 
