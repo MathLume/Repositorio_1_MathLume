@@ -106,6 +106,7 @@ test('integração: consulta de auditoria com 10 mil eventos fica abaixo de 500 
   });
   const duracaoMs = Number(process.hrtime.bigint() - inicio) / 1e6;
   assert.ok(resultado.total > 0, 'a massa de benchmark deve estar carregada');
+  console.log('Consulta de auditoria (10 mil eventos): ' + duracaoMs.toFixed(2) + ' ms');
   assert.ok(duracaoMs < 500, 'consulta levou ' + duracaoMs.toFixed(2) + ' ms');
 });
 
