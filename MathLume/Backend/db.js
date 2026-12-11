@@ -65,8 +65,12 @@ async function iniciar() {
       );
       await client.query(migration);
     }
+  } catch (erro) {
+    // Se a migration falhar dentro de BEGIN, libera a conexão sem transação abortada.
+    await client.query('ROLLBACK').catch(() => {});
+    throw erro;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [lockId]);
+    await client.query('SELECT pg_advisory_unlock($1)', [lockId]).catch(() => {});
     client.release();
   }
 }
