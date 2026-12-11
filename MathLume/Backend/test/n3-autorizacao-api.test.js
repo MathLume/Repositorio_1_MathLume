@@ -203,6 +203,12 @@ test('API: operador não pode excluir registros nem consultar auditoria', { skip
     headers: { Authorization: 'Bearer ' + token }
   });
   assert.equal(excluir.status, 403);
+  const editar = await fetch(base + '/api/admin/usuarios/' + alvo.id, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'tentativa_idor', email: alvo.email, perfil: 'visitante' })
+  });
+  assert.equal(editar.status, 403);
   const auditoria = await fetch(base + '/api/admin/auditoria', {
     headers: { Authorization: 'Bearer ' + token }
   });
