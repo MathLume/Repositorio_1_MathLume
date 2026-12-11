@@ -90,7 +90,7 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Seed: 3 perfis, 10 usuários sintéticos, 20 pontuações e 30 eventos iniciais de auditoria, mais 10.000 eventos de benchmark.
 - Índices de auditoria: período, ator, ação, entidade e índice composto ator/ação/período.
 - Consultas analíticas: `db/consultas.sql`; comparação EXPLAIN antes/depois: `db/benchmark.sql`.
-- Plano observado em CI com 10 mil eventos: antes, Seq Scan com 1,680 ms; depois, Index Scan usando `auditoria_ator_acao_periodo_idx`, com 0,035 ms. A consulta pela API mediu entre 2,11 e 2,79 ms, abaixo do limite de 500 ms.
+- Plano observado em CI com 10 mil eventos: antes, Seq Scan com 1,680 ms; depois, Index Scan usando `auditoria_ator_acao_periodo_idx`, com 0,035 ms. A consulta pela API mediu entre 1,90 e 2,79 ms, abaixo do limite de 500 ms.
 - Teste de rollback: a alteração do usuário e o evento de auditoria usam a mesma transação; uma falha ao gravar IP inválido força rollback e preserva o nome anterior.
 - A migration é aplicada uma única vez por versão, sob advisory lock, e a CI valida DOWN seguido de UP.
 
@@ -119,8 +119,8 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Testes unitários para validação de cadastro, senha, token e pontuação.
 - Testes de integração com PostgreSQL para recuperação, expiração, uso único, hash, rollback de auditoria, exclusão lógica/restauração, SQL injection, permissões e desempenho.
 - Testes HTTP verificam 401 sem autenticação, 403 para visitante/operador e 200 para administrador.
-- A consulta de auditoria com 10.000 eventos mediu 2,79 ms em execução CI observada (limite: 500 ms).
-- Em uma execução CI concluída, 52 testes passaram e 0 falharam; foram observados 80,92% de cobertura de linhas em `db.js`, 100% em `validacoes.js` e 100% em `seguranca.js`.
+- A consulta de auditoria com 10.000 eventos mediu 1,90–2,79 ms em execuções CI observadas (limite: 500 ms).
+- Em uma execução CI concluída, 61 testes passaram e 0 falharam; foram observados 85,93% de cobertura de linhas em `db.js`, 100% em `validacoes.js` e 100% em `seguranca.js`.
 - O script de cobertura exige pelo menos 70% de linhas em cada um desses três módulos N3.
 - Workflow: `.github/workflows/n3-ci.yml`; inclui PostgreSQL, migrations, seed, EXPLAIN, testes, cobertura, DOWN/UP, Gitleaks e `npm audit`.
 - A CI já passou em commits anteriores da branch; alterações posteriores continuam sendo revalidadas após cada ajuste.
