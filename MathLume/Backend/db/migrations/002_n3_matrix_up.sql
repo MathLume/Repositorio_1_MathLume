@@ -9,7 +9,7 @@ ON CONFLICT (codigo) DO NOTHING;
 INSERT INTO perfil_permissoes (perfil_id, permissao_id)
 SELECT p.id, pe.id
 FROM perfis p
-JOIN permissoes pe ON pe.codigo IN ('usuarios:ler', 'pontuacoes:ler')
+JOIN permissoes pe ON pe.codigo IN ('usuarios:ler', 'pontuacoes:ler', 'recuperacao:solicitar', 'recuperacao:redefinir')
 WHERE p.nome = 'visitante'
 ON CONFLICT DO NOTHING;
 
@@ -18,7 +18,7 @@ INSERT INTO perfil_permissoes (perfil_id, permissao_id)
 SELECT p.id, pe.id
 FROM perfis p
 JOIN permissoes pe ON pe.codigo IN (
-  'usuarios:ler', 'pontuacoes:ler', 'usuarios:criar', 'usuarios:alterar_proprio'
+  'usuarios:ler', 'pontuacoes:ler', 'usuarios:criar', 'usuarios:alterar_proprio', 'recuperacao:solicitar', 'recuperacao:redefinir'
 )
 WHERE p.nome = 'operador'
 ON CONFLICT DO NOTHING;
