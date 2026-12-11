@@ -104,7 +104,7 @@ async function exigePermissao(req, codigo) {
 }
 
 /* ---------- validações ---------- */
-function validarNovoUsuario(b) {
+function validarNovoUsuario(b, permitirPerfil = false) {
   const usuario = String(b.usuario || '').trim();
   const email = String(b.email || '').trim().toLowerCase();
   const senha = String(b.senha || '');
@@ -112,12 +112,17 @@ function validarNovoUsuario(b) {
   if (!/^[\p{L}\p{N}_.-]+$/u.test(usuario)) throw new ErroHttp(400, 'O usuário só pode ter letras, números, ponto, hífen e _ (sem espaços).');
   if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroHttp(400, 'E-mail inválido.');
   if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
-  return { usuario, email, senha };
+  const perfil = permitirPerfil ? String(b.perfil || 'visitante') : 'visitante';
+  if (!['administrador', 'operador', 'visitante'].includes(perfil)) {
+    throw new ErroHttp(400, 'Perfil inválido.');
+  }
+  return { usuario, email, senha, perfil };
 }
 
-async function cadastrar(dados, papel) {
+async function cadastrar(dados, papel, atorId = null, ip = null) {
   try {
-    return await criarUsuario({ ...dados, papel });
+    const perfil = papel === 'admin' ? dados.perfil : 'visitante';
+    return await criarUsuario({ ...dados, papel: perfil, atorId, ip });
   } catch (e) {
     if (e instanceof banco.ErroUnico) {
       throw new ErroHttp(409, e.campo === 'email' ? 'Este e-mail já está cadastrado.' : 'Este nome de usuário já está em uso.');
@@ -137,7 +142,7 @@ rota('GET', '/api/saude', () => ({ ok: true }));
 
 rota('POST', '/api/cadastro', async (req) => {
   limitar('cad:' + ipDe(req), 15, 15 * 60000);
-  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario');
+  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario', null, ipDe(req));
   return { status: 201, corpo: { usuario: publico(user), token: await criarSessao(user.id) } };
 });
 
@@ -306,8 +311,8 @@ rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {
-  await exigePermissao(req, 'usuarios:criar');
-  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'admin');
+  const adm = await exigePermissao(req, 'usuarios:criar');
+  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req), true), 'admin', adm.id, ipDe(req));
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
