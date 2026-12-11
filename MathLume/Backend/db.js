@@ -380,30 +380,36 @@ const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expir
 /* ---------- recuperação de senha administrativa ---------- */
 
 // Gera token aleatório e guarda somente seu hash.
-async function criarTokenRecuperacao(usuarioId) {
+async function criarTokenRecuperacao(usuarioId, ip) {
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = sha(token);
-
   const usuario = await porId(usuarioId);
+  if (!usuario) throw new Error('Conta não encontrada.');
 
-  if (!usuario || usuario.papel !== 'admin') {
-    throw new Error('Conta administrativa não encontrada.');
-  }
-
-  // Invalida solicitações anteriores.
-  await pool.query(
-    'DELETE FROM recuperacao_senhas WHERE usuario_id = $1',
-    [usuarioId]
-  );
-
-  await pool.query(
-    `INSERT INTO recuperacao_senhas
-      (usuario_id, token_hash, expira_em)
-     VALUES ($1, $2, now() + interval '30 minutes')`,
-    [usuarioId, tokenHash]
-  );
-
-  return token;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM recuperacao_senhas WHERE usuario_id = $1', [usuarioId]);
+    await client.query(
+      `INSERT INTO recuperacao_senhas
+        (usuario_id, token_hash, expira_em)
+       VALUES ($1, $2, now() + interval '30 minutes')`,
+      [usuarioId, tokenHash]
+    );
+    await gravarAuditoria({
+      atorId: usuarioId,
+      acao: 'senha:solicitar',
+      entidade: 'usuarios',
+      entidadeId: usuarioId,
+      ip,
+      dadosDepois: { solicitacao: 'registrada', validade_minutos: 30 }
+    }, client);
+    await client.query('COMMIT');
+    return token;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
 }
 
 // Valida o token e atualiza a senha em uma única transação.
@@ -421,7 +427,7 @@ async function redefinirSenhaAdmin(token, novaSenha, ip) {
         WHERE r.token_hash = $1
           AND r.expira_em > now()
           AND r.utilizado_em IS NULL
-          AND u.papel = 'admin'
+          AND u.excluido_em IS NULL
         FOR UPDATE OF r`,
       [tokenHash]
     );
