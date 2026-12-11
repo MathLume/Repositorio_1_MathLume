@@ -23,7 +23,7 @@
 - Cenário: conta visitante ou operador tenta chamar uma rota de administração sem a permissão exigida.
 - Resultado esperado: HTTP 403; sem sessão, HTTP 401.
 - Implementação: `exigePermissao()` consulta a associação perfil-permissão no banco.
-- Observação: a matriz oficial de permissões de operador e visitante ainda precisa ser confirmada com a atividade antes da validação final desses perfis.
+- Resultado: a migration 002 aplica a matriz oficial; visitante tem leitura, operador tem leitura/criação/edição própria e administrador tem todas as ações. Os testes HTTP validam 401 e 403.
 
 ### Ataque específico da Variante B — reutilização de token
 - Cenário: redefinir a senha com token válido e tentar reutilizá-lo.
@@ -49,5 +49,4 @@ A exportação CSV mascara e-mails (ex.: primeira letra + asteriscos + domínio)
 ## 5. Verificações pendentes
 - Executar `npm audit --audit-level=high` no pipeline e registrar o resultado.
 - Fazer varredura de segredos no histórico Git e guardar evidência.
-- Confirmar a matriz oficial dos perfis operador e visitante.
 - A consulta de auditoria com 10 mil eventos mediu 2,79 ms em uma execução CI concluída (limite: 500 ms).
