@@ -185,6 +185,53 @@ async function renomearUsuario(id, nome, atorId, ip) {
   } finally { client.release(); }
 }
 
+async function atualizarUsuarioAdmin(id, dados, atorId, ip) {
+  const papelLegado = dados.perfil === 'administrador' ? 'admin' : 'usuario';
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const antes = await client.query(
+      'SELECT id, usuario, email, papel, perfil_id FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE',
+      [id]
+    );
+    if (!antes.rowCount) { await client.query('COMMIT'); return null; }
+    const perfil = await client.query('SELECT id FROM perfis WHERE nome = $1', [dados.perfil]);
+    if (!perfil.rowCount) throw new Error('Perfil informado não existe.');
+    if (antes.rows[0].papel === 'admin' && papelLegado !== 'admin') {
+      const totalAdmins = await client.query(
+        "SELECT count(*)::int AS total FROM usuarios WHERE papel = 'admin' AND excluido_em IS NULL"
+      );
+      if (totalAdmins.rows[0].total <= 1) throw new Error('Não é permitido remover o último administrador.');
+    }
+    const atualizado = await client.query(
+      'UPDATE usuarios SET usuario = $2, email = $3, papel = $4, perfil_id = $5 WHERE id = $1 RETURNING ' + COLS_USUARIO,
+      [id, dados.usuario, String(dados.email).toLowerCase(), papelLegado, perfil.rows[0].id]
+    );
+    await gravarAuditoria({
+      atorId,
+      acao: 'usuario:alterar',
+      entidade: 'usuarios',
+      entidadeId: id,
+      ip,
+      dadosAntes: {
+        id, usuario: antes.rows[0].usuario, email: antes.rows[0].email,
+        papel: antes.rows[0].papel, perfil_id: antes.rows[0].perfil_id
+      },
+      dadosDepois: {
+        id, usuario: atualizado.rows[0].usuario, email: atualizado.rows[0].email,
+        papel: atualizado.rows[0].papel, perfil_id: atualizado.rows[0].perfil_id,
+        perfil: dados.perfil
+      }
+    }, client);
+    await client.query('COMMIT');
+    return atualizado.rows[0];
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e && e.code === '23505') tratarUnico(e);
+    throw e;
+  } finally { client.release(); }
+}
+
 async function promoverAdmin(id, senha) {
   const r = senha
     ? await pool.query("UPDATE usuarios SET papel = 'admin', perfil_id = (SELECT id FROM perfis WHERE nome = 'administrador'), senha_hash = $2 WHERE id = $1 AND excluido_em IS NULL", [id, hashSenha(senha)])
@@ -582,6 +629,7 @@ module.exports = {
   contaAdmins,
   criarUsuario,
   renomearUsuario,
+  atualizarUsuarioAdmin,
   promoverAdmin,
   excluirUsuario,
   restaurarUsuario,
