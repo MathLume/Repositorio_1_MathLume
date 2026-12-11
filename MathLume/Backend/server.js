@@ -15,6 +15,7 @@ const crypto = require('crypto');
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
 const PRECOS_LOJA = require('./precos-loja');
+const validacoes = require('./validacoes');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -105,18 +106,8 @@ async function exigePermissao(req, codigo) {
 
 /* ---------- validações ---------- */
 function validarNovoUsuario(b, permitirPerfil = false) {
-  const usuario = String(b.usuario || '').trim();
-  const email = String(b.email || '').trim().toLowerCase();
-  const senha = String(b.senha || '');
-  if (usuario.length < 3 || usuario.length > 24) throw new ErroHttp(400, 'O usuário deve ter de 3 a 24 caracteres.');
-  if (!/^[\p{L}\p{N}_.-]+$/u.test(usuario)) throw new ErroHttp(400, 'O usuário só pode ter letras, números, ponto, hífen e _ (sem espaços).');
-  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroHttp(400, 'E-mail inválido.');
-  if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
-  const perfil = permitirPerfil ? String(b.perfil || 'visitante') : 'visitante';
-  if (!['administrador', 'operador', 'visitante'].includes(perfil)) {
-    throw new ErroHttp(400, 'Perfil inválido.');
-  }
-  return { usuario, email, senha, perfil };
+  try { return validacoes.validarNovoUsuario(b, permitirPerfil); }
+  catch (e) { throw new ErroHttp(400, e.message); }
 }
 
 async function cadastrar(dados, papel, atorId = null, ip = null) {
@@ -203,8 +194,8 @@ async function redefinirSenha(req) {
   const b = await lerCorpo(req);
   const token = String(b.token || '').trim();
   const senha = String(b.senha || '');
-  if (!/^[a-f0-9]{64}$/i.test(token)) throw new ErroHttp(400, 'Token inválido ou expirado.');
-  if (senha.length < 12 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
+  if (!validacoes.validarTokenRecuperacao(token)) throw new ErroHttp(400, 'Token inválido ou expirado.');
+  if (!validacoes.validarSenha(senha)) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
   try {
     await banco.redefinirSenhaAdmin(token, senha, ipDe(req));
     return { ok: true, mensagem: 'Senha alterada. Entre novamente com a nova senha.' };
@@ -238,18 +229,14 @@ rota('POST', '/api/pontuacoes', async (req) => {
   const u = await exigeLogin(req);
   limitar('pont:' + u.id, 60, 60000);
   const b = await lerCorpo(req);
-  const pontos = int(b.pontos), nivel = int(b.nivel), combo = int(b.comboMax), acertos = int(b.acertos);
-  // opcionais (tela de Carreira): respostas erradas e duração da partida em segundos
-  const erros = b.erros == null ? null : int(b.erros);
-  const duracao = b.duracaoSeg == null ? null : int(b.duracaoSeg);
-  if (erros !== null && !(Number.isInteger(erros) && erros >= 0 && erros <= 100000)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  if (duracao !== null && !(Number.isInteger(duracao) && duracao >= 0 && duracao <= 86400)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  const modo = b.modo, dif = b.dificuldade;
-  if (![pontos, nivel, combo, acertos].every((n) => Number.isInteger(n) && n >= 0)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  if (!['finito', 'infinito'].includes(modo) || !['facil', 'medio', 'dificil'].includes(dif)) throw new ErroHttp(400, 'Modo ou dificuldade inválidos.');
-  // Cada acerto vale no máximo 60 pts (30 de combo × 2 do booster). Barra números absurdos.
-  if (pontos > acertos * 60 || pontos > 1000000 || nivel > 1000 || combo > acertos) throw new ErroHttp(400, 'Pontuação inconsistente.');
-  const r = await banco.adicionarPontuacao(u.id, { pontos, nivel: Math.max(1, nivel), combo_max: combo, acertos, modo, dificuldade: dif, venceu: !!b.venceu, erros, duracao_seg: duracao });
+  let dados;
+  try { dados = validacoes.validarPontuacao(b); }
+  catch (e) { throw new ErroHttp(400, e.message); }
+  const r = await banco.adicionarPontuacao(u.id, {
+    pontos: dados.pontos, nivel: dados.nivel, combo_max: dados.comboMax,
+    acertos: dados.acertos, modo: dados.modo, dificuldade: dados.dificuldade,
+    venceu: dados.venceu, erros: dados.erros, duracao_seg: dados.duracaoSeg
+  });
   return { status: 201, corpo: { ok: true, id: r.id, novoRecorde: pontos >= r.melhor && pontos > 0, melhor: r.melhor } };
 });
 
