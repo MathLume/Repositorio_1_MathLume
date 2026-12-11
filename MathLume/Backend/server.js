@@ -235,11 +235,15 @@ rota('GET', '/api/me', async (req) => ({ usuario: publico(await exigeLogin(req))
 
 rota('PATCH', '/api/me', async (req) => {
   const u = await exigePermissao(req, 'usuarios:alterar_proprio');
-  const nome = String((await lerCorpo(req)).usuario || '').trim();
-  if (nome.length < 3 || nome.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(nome)) throw new ErroHttp(400, 'Usuário inválido (3 a 24 caracteres, sem espaços).');
-  try { return { usuario: publico(await banco.renomearUsuario(u.id, nome, u.id, ipDe(req))) }; }
-  catch (e) {
-    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Este nome de usuário já está em uso.');
+  let dados;
+  try {
+    const corpo = await lerCorpo(req);
+    dados = validacoes.validarAtualizacaoPropria({ usuario: corpo.usuario, email: corpo.email || u.email });
+  } catch (e) { throw new ErroHttp(400, e.message); }
+  try {
+    return { usuario: publico(await banco.atualizarMeuUsuario(u.id, dados, u.id, ipDe(req))) };
+  } catch (e) {
+    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Nome de usuário ou e-mail já está em uso.');
     throw e;
   }
 });
