@@ -57,6 +57,12 @@ O arquivo `.env` está no `.gitignore`. O arquivo `.env.example` contém apenas 
 
 O seed é exclusivamente sintético e deve ser executado somente em ambiente de teste. Ele cria 3 perfis, 10 usuários, 20 pontuações, 30 eventos iniciais de auditoria e 10 mil eventos de benchmark.
 
+Para carregar a massa de teste após aplicar as migrations, execute (somente em banco descartável):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f MathLume/Backend/db/seed.sql
+```
+
 Usuários sintéticos para validação de perfis:
 - Administrador: `n3_teste_1@example.test`
 - Operador: `n3_teste_2@example.test`
