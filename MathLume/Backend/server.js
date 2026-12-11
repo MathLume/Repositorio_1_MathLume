@@ -212,10 +212,29 @@ rota('POST', '/api/logout', async (req) => {
   return { ok: true };
 });
 
+rota('GET', '/api/usuarios', async (req) => {
+  await exigePermissao(req, 'usuarios:ler');
+  return { usuarios: await banco.listarUsuariosPublico() };
+});
+
+rota('GET', '/api/usuarios/:id', async (req, url, id) => {
+  await exigePermissao(req, 'usuarios:ler');
+  const usuario = await banco.usuarioPublicoPorId(id);
+  if (!usuario) throw new ErroHttp(404, 'Usuário não encontrado.');
+  return { usuario };
+});
+
+rota('POST', '/api/usuarios', async (req) => {
+  const operador = await exigePermissao(req, 'usuarios:criar');
+  const dados = validarNovoUsuario(await lerCorpo(req), false);
+  const usuario = await cadastrar(dados, 'usuario', operador.id, ipDe(req));
+  return { status: 201, corpo: { usuario: publico(usuario) } };
+});
+
 rota('GET', '/api/me', async (req) => ({ usuario: publico(await exigeLogin(req)) }));
 
 rota('PATCH', '/api/me', async (req) => {
-  const u = await exigeLogin(req);
+  const u = await exigePermissao(req, 'usuarios:alterar_proprio');
   const nome = String((await lerCorpo(req)).usuario || '').trim();
   if (nome.length < 3 || nome.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(nome)) throw new ErroHttp(400, 'Usuário inválido (3 a 24 caracteres, sem espaços).');
   try { return { usuario: publico(await banco.renomearUsuario(u.id, nome, u.id, ipDe(req))) }; }
@@ -286,7 +305,7 @@ rota('POST', '/api/loja/comprar', async (req) => {
 
 /* ----- administração ----- */
 rota('GET', '/api/admin/usuarios', async (req) => {
-  await exigePermissao(req, 'usuarios:ler');
+  await exigePermissao(req, 'perfis:gerenciar');
   return { usuarios: await banco.listarUsuariosAdmin() };
 });
 
@@ -301,13 +320,13 @@ rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {
-  const adm = await exigePermissao(req, 'usuarios:criar');
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
   const user = await cadastrar(validarNovoUsuario(await lerCorpo(req), true), 'admin', adm.id, ipDe(req));
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
 rota('PATCH', '/api/admin/usuarios/:id', async (req, url, id) => {
-  const adm = await exigePermissao(req, 'usuarios:alterar');
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
   let dados;
   try { dados = validacoes.validarAtualizacaoUsuario(await lerCorpo(req)); }
   catch (e) { throw new ErroHttp(400, e.message); }
