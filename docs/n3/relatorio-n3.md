@@ -129,6 +129,7 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 
 - [ ] Abrir PR único em rascunho para `main`, sem mesclar.
 - [x] Registrar três decisões técnicas em `docs/n3/decisoes-tecnicas.md`, para reproduzir na descrição da PR.
+- [x] Preparar descrição da PR em `docs/n3/descricao-pr.md`.
 - [x] README com instalação em até cinco comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
 - [x] Roteiro de demonstração de 5–8 minutos em `docs/n3/roteiro-video.md`.
 - [ ] Gravar vídeo com tela e voz; não expor segredos nem tokens.
