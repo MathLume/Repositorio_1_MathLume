@@ -40,6 +40,25 @@ const novoId = () => crypto.randomBytes(6).toString('hex'); // ex.: "a3f9c21b04e
 const DATA = (col) => "to_char(" + col + " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')";
 const COLS_USUARIO = 'id, usuario, email, papel, perfil_id, ' + DATA('criado_em') + ' AS criado_em';
 
+async function gravarAuditoria(evento, executor = pool) {
+  const r = await executor.query(
+    `INSERT INTO auditoria
+      (ator_id, acao, entidade, entidade_id, ip, dados_antes, dados_depois)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)
+     RETURNING id, ocorrido_em`,
+    [
+      evento.atorId || null,
+      evento.acao,
+      evento.entidade,
+      evento.entidadeId == null ? null : String(evento.entidadeId),
+      evento.ip || null,
+      evento.dadosAntes == null ? null : JSON.stringify(evento.dadosAntes),
+      evento.dadosDepois == null ? null : JSON.stringify(evento.dadosDepois)
+    ]
+  );
+  return r.rows[0];
+}
+
 /* ---------- inicialização ---------- */
 async function iniciar() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
@@ -121,9 +140,31 @@ async function criarUsuario({ usuario, email, senha, papel }) {
   } catch (e) { tratarUnico(e); }
 }
 
-async function renomearUsuario(id, nome) {
-  try { return await um('UPDATE usuarios SET usuario = $2 WHERE id = $1 RETURNING ' + COLS_USUARIO, [id, nome]); }
-  catch (e) { tratarUnico(e); }
+async function renomearUsuario(id, nome, atorId, ip) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const anterior = await client.query(
+      'SELECT id, usuario, email, papel FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE',
+      [id]
+    );
+    if (!anterior.rowCount) { await client.query('COMMIT'); return null; }
+    const atualizado = await client.query(
+      'UPDATE usuarios SET usuario = $2 WHERE id = $1 RETURNING ' + COLS_USUARIO,
+      [id, nome]
+    );
+    await gravarAuditoria({
+      atorId, acao: 'usuario:alterar', entidade: 'usuarios', entidadeId: id, ip,
+      dadosAntes: anterior.rows[0],
+      dadosDepois: { id, usuario: atualizado.rows[0].usuario, email: atualizado.rows[0].email, papel: atualizado.rows[0].papel }
+    }, client);
+    await client.query('COMMIT');
+    return atualizado.rows[0];
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e && e.code === '23505') tratarUnico(e);
+    throw e;
+  } finally { client.release(); }
 }
 
 async function promoverAdmin(id, senha) {
@@ -134,18 +175,49 @@ async function promoverAdmin(id, senha) {
 }
 
 // Exclusão lógica: preserva pontuações e histórico para auditoria.
-async function excluirUsuario(id) {
-  return (await pool.query(
-    'UPDATE usuarios SET excluido_em = now() WHERE id = $1 AND excluido_em IS NULL',
-    [id]
-  )).rowCount > 0;
+async function excluirUsuario(id, atorId, ip) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const antes = await client.query(
+      'SELECT id, usuario, email, papel FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE',
+      [id]
+    );
+    if (!antes.rowCount) { await client.query('COMMIT'); return false; }
+    await client.query('UPDATE usuarios SET excluido_em = now() WHERE id = $1', [id]);
+    await gravarAuditoria({
+      atorId, acao: 'usuario:excluir', entidade: 'usuarios', entidadeId: id, ip,
+      dadosAntes: antes.rows[0], dadosDepois: { id, excluido: true }
+    }, client);
+    await client.query('COMMIT');
+    return true;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
 }
 
-async function restaurarUsuario(id) {
-  return (await pool.query(
-    'UPDATE usuarios SET excluido_em = NULL WHERE id = $1 AND excluido_em IS NOT NULL',
-    [id]
-  )).rowCount > 0;
+async function restaurarUsuario(id, atorId, ip) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const antes = await client.query(
+      'SELECT id, usuario, email, papel FROM usuarios WHERE id = $1 AND excluido_em IS NOT NULL FOR UPDATE',
+      [id]
+    );
+    if (!antes.rowCount) { await client.query('COMMIT'); return false; }
+    await client.query('UPDATE usuarios SET excluido_em = NULL WHERE id = $1', [id]);
+    await gravarAuditoria({
+      atorId, acao: 'usuario:restaurar', entidade: 'usuarios', entidadeId: id, ip,
+      dadosAntes: { id, excluido: true },
+      dadosDepois: { ...antes.rows[0], excluido: false }
+    }, client);
+    await client.query('COMMIT');
+    return true;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
 }
 
 /* ---------- pontuações ---------- */
@@ -277,6 +349,168 @@ async function temPermissao(usuarioId, codigo) {
         AND pe.codigo = $2`,
     [usuarioId, codigo]
   ));
+}
+
+async function listarAuditoria(filtros = {}) {
+  const condicoes = [];
+  const params = [];
+  const adicionar = (sql, valor) => { params.push(valor); condicoes.push(sql.replace('?', '
+const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expira_em <= now()');
+
+/* ---------- recuperação de senha administrativa ---------- */
+
+// Gera token aleatório e guarda somente seu hash.
+async function criarTokenRecuperacao(usuarioId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = sha(token);
+
+  const usuario = await porId(usuarioId);
+
+  if (!usuario || usuario.papel !== 'admin') {
+    throw new Error('Conta administrativa não encontrada.');
+  }
+
+  // Invalida solicitações anteriores.
+  await pool.query(
+    'DELETE FROM recuperacao_senhas WHERE usuario_id = $1',
+    [usuarioId]
+  );
+
+  await pool.query(
+    `INSERT INTO recuperacao_senhas
+      (usuario_id, token_hash, expira_em)
+     VALUES ($1, $2, now() + interval '30 minutes')`,
+    [usuarioId, tokenHash]
+  );
+
+  return token;
+}
+
+// Valida o token e atualiza a senha em uma única transação.
+async function redefinirSenhaAdmin(token, novaSenha, ip) {
+  const tokenHash = sha(token);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const resultado = await client.query(
+      `SELECT r.id, r.usuario_id
+         FROM recuperacao_senhas r
+         JOIN usuarios u ON u.id = r.usuario_id
+        WHERE r.token_hash = $1
+          AND r.expira_em > now()
+          AND r.utilizado_em IS NULL
+          AND u.papel = 'admin'
+        FOR UPDATE OF r`,
+      [tokenHash]
+    );
+
+    if (!resultado.rowCount) {
+      throw new Error('Link inválido ou expirado. Solicite outro.');
+    }
+
+    const usuarioId = resultado.rows[0].usuario_id;
+
+    await client.query(
+      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2',
+      [hashSenha(novaSenha), usuarioId]
+    );
+
+    await client.query(
+      'UPDATE recuperacao_senhas SET utilizado_em = now() WHERE id = $1',
+      [resultado.rows[0].id]
+    );
+
+    // Encerra todas as sessões anteriores do administrador.
+    await client.query(
+      'DELETE FROM sessoes WHERE usuario_id = $1',
+      [usuarioId]
+    );
+
+    await gravarAuditoria({
+      atorId: usuarioId,
+      acao: 'senha:redefinir',
+      entidade: 'usuarios',
+      entidadeId: usuarioId,
+      ip,
+      dadosAntes: { senha: 'alterada' },
+      dadosDepois: { senha: 'alterada' }
+    }, client);
+
+    await client.query('COMMIT');
+    return true;
+
+  } catch (erro) {
+    await client.query('ROLLBACK');
+    throw erro;
+
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  partidasDoUsuario, resumoDoUsuario,
+  iniciar,
+  fechar,
+  pool,
+  hashSenha,
+  confereSenha,
+  ErroUnico,
+  porEmail,
+  porUsuario,
+  porId,
+  contaAdmins,
+  criarUsuario,
+  renomearUsuario,
+  promoverAdmin,
+  excluirUsuario,
+  restaurarUsuario,
+  temPermissao,
+  gravarAuditoria,
+  listarAuditoria,
+  adicionarPontuacao,
+  zerarPontuacoesUsuario,
+  zerarTodasPontuacoes,
+  ranking,
+  listarUsuariosAdmin,
+  saldoLumes,
+  gastarLumes,
+  ajustarLumes,
+  criarSessao,
+  usuarioDaSessao,
+  encerrarSessao,
+  limparSessoesExpiradas,
+  criarTokenRecuperacao,
+  redefinirSenhaAdmin
+};
+ + params.length)); };
+  if (filtros.inicio) adicionar('a.ocorrido_em >= ?::timestamptz', filtros.inicio);
+  if (filtros.fim) adicionar('a.ocorrido_em <= ?::timestamptz', filtros.fim);
+  if (filtros.atorId) adicionar('a.ator_id = ?', filtros.atorId);
+  if (filtros.acao) adicionar('a.acao = ?', filtros.acao);
+  const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
+  const pagina = Math.max(1, Number(filtros.pagina) || 1);
+  const limite = Math.min(100, Math.max(1, Number(filtros.limite) || 20));
+  const offset = (pagina - 1) * limite;
+  const count = await um(
+    `SELECT count(*)::int AS total FROM auditoria a ${where}`,
+    params
+  );
+  const itens = await q(
+    `SELECT a.id, a.ator_id, u.usuario AS ator, p.nome AS perfil,
+            a.acao, a.entidade, a.entidade_id, a.ocorrido_em, a.ip,
+            a.dados_antes, a.dados_depois
+       FROM auditoria a
+       LEFT JOIN usuarios u ON u.id = a.ator_id
+       LEFT JOIN perfis p ON p.id = u.perfil_id
+       ${where}
+      ORDER BY a.ocorrido_em DESC, a.id DESC
+      LIMIT ${params.length + 1} OFFSET ${params.length + 2}`,
+    [...params, limite, offset]
+  );
+  return { itens, total: count.total, pagina, limite };
 }
 const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expira_em <= now()');
 
