@@ -375,7 +375,31 @@ async function temPermissao(usuarioId, codigo) {
 async function listarAuditoria(filtros = {}) {
   const condicoes = [];
   const params = [];
-  const adicionar = (sql, valor) => { params.push(valor); condicoes.push(sql.replace('?', '
+  const adicionar = (sql, valor) => {
+    params.push(valor);
+    condicoes.push(sql.replace('?', '$' + params.length));
+  };
+  if (filtros.inicio) adicionar('a.ocorrido_em >= ?::timestamptz', filtros.inicio);
+  if (filtros.fim) adicionar('a.ocorrido_em <= ?::timestamptz', filtros.fim);
+  if (filtros.atorId) adicionar('a.ator_id = ?', filtros.atorId);
+  if (filtros.acao) adicionar('a.acao = ?', filtros.acao);
+  const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
+  const pagina = Math.max(1, Number(filtros.pagina) || 1);
+  const limiteMaximo = filtros.exportar ? 10000 : 100;
+  const limite = Math.min(limiteMaximo, Math.max(1, Number(filtros.limite) || 20));
+  const offset = (pagina - 1) * limite;
+  const count = await um('SELECT count(*)::int AS total FROM auditoria a ' + where, params);
+  const itens = await q(
+    'SELECT a.id, a.ator_id, u.usuario AS ator, p.nome AS perfil, ' +
+    'a.acao, a.entidade, a.entidade_id, a.ocorrido_em, a.ip, a.dados_antes, a.dados_depois ' +
+    'FROM auditoria a LEFT JOIN usuarios u ON u.id = a.ator_id ' +
+    'LEFT JOIN perfis p ON p.id = u.perfil_id ' + where +
+    ' ORDER BY a.ocorrido_em DESC, a.id DESC LIMIT $' + (params.length + 1) +
+    ' OFFSET $' + (params.length + 2),
+    [...params, limite, offset]
+  );
+  return { itens, total: count.total, pagina, limite };
+}
 const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expira_em <= now()');
 
 /* ---------- recuperação de senha administrativa ---------- */
