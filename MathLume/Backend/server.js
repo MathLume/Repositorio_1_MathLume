@@ -306,6 +306,25 @@ rota('POST', '/api/admin/usuarios', async (req) => {
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
+rota('PATCH', '/api/admin/usuarios/:id', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'usuarios:alterar');
+  let dados;
+  try { dados = validacoes.validarAtualizacaoUsuario(await lerCorpo(req)); }
+  catch (e) { throw new ErroHttp(400, e.message); }
+  if (id === adm.id && dados.perfil !== 'administrador') {
+    throw new ErroHttp(400, 'Você não pode remover seu próprio perfil de administrador.');
+  }
+  try {
+    const usuario = await banco.atualizarUsuarioAdmin(id, dados, adm.id, ipDe(req));
+    if (!usuario) throw new ErroHttp(404, 'Usuário não encontrado.');
+    return { usuario: publico(usuario) };
+  } catch (e) {
+    if (e instanceof ErroHttp) throw e;
+    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Nome de usuário ou e-mail já está em uso.');
+    throw new ErroHttp(400, e.message);
+  }
+});
+
 rota('DELETE', '/api/admin/usuarios/:id', async (req, url, id) => {
   const adm = await exigePermissao(req, 'usuarios:excluir');
   if (id === adm.id) throw new ErroHttp(400, 'Você não pode excluir a sua própria conta.');
