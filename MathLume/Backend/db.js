@@ -127,17 +127,34 @@ const porUsuario = (nome)  => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHER
 const porId      = (id)    => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE id = $1 AND excluido_em IS NULL', [String(id)]);
 const contaAdmins = async () => (await um("SELECT count(*)::int AS n FROM usuarios WHERE papel = 'admin' AND excluido_em IS NULL")).n;
 
-async function criarUsuario({ usuario, email, senha, papel }) {
+async function criarUsuario({ usuario, email, senha, papel, atorId, ip }) {
   const perfil = papel === 'admin' || papel === 'administrador'
     ? 'administrador'
     : papel === 'operador' ? 'operador' : 'visitante';
   const papelLegado = perfil === 'administrador' ? 'admin' : 'usuario';
+  const id = novoId();
+  const client = await pool.connect();
   try {
-    return await um(
+    await client.query('BEGIN');
+    const criado = await client.query(
       'INSERT INTO usuarios (id, usuario, email, senha_hash, papel, perfil_id) VALUES ($1, $2, $3, $4, $5, (SELECT id FROM perfis WHERE nome = $6)) RETURNING ' + COLS_USUARIO,
-      [novoId(), usuario, String(email).toLowerCase(), hashSenha(senha), papelLegado, perfil]
+      [id, usuario, String(email).toLowerCase(), hashSenha(senha), papelLegado, perfil]
     );
-  } catch (e) { tratarUnico(e); }
+    await gravarAuditoria({
+      atorId: atorId || id,
+      acao: 'usuario:criar',
+      entidade: 'usuarios',
+      entidadeId: id,
+      ip,
+      dadosDepois: { id, usuario, email: String(email).toLowerCase(), perfil }
+    }, client);
+    await client.query('COMMIT');
+    return criado.rows[0];
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e && e.code === '23505') tratarUnico(e);
+    throw e;
+  } finally { client.release(); }
 }
 
 async function renomearUsuario(id, nome, atorId, ip) {
