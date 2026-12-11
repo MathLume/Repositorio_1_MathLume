@@ -110,3 +110,12 @@ test('hash não armazena o token em texto puro', () => {
 test('rejeita resultado de vitória que não seja booleano', () => {
   assert.throws(() => validacoes.validarPontuacao({pontos:0,nivel:1,comboMax:0,acertos:0,modo:'finito',dificuldade:'facil',venceu:'false'}), /booleano/);
 });
+
+test('valida atualização administrativa de usuário', () => {
+  const r = validacoes.validarAtualizacaoUsuario({usuario:'operador_2',email:'OPERADOR@example.test',perfil:'operador'});
+  assert.equal(r.email, 'operador@example.test');
+  assert.equal(r.perfil, 'operador');
+});
+test('rejeita perfil inválido em atualização', () => {
+  assert.throws(() => validacoes.validarAtualizacaoUsuario({usuario:'operador_2',email:'operador@example.test',perfil:'root'}), /Perfil inválido/);
+});
