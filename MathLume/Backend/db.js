@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const { gerarTokenRecuperacao, hashToken } = require('./seguranca');
 
 const URL_BANCO = process.env.DATABASE_URL;
 if (!URL_BANCO) {
@@ -338,7 +339,7 @@ function listarUsuariosAdmin() {
 
 /* ---------- sessões (login por token, 30 dias) ---------- */
 const DIAS_SESSAO = 30;
-const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const sha = hashToken;
 
 async function criarSessao(usuarioId) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -381,7 +382,7 @@ const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expir
 
 // Gera token aleatório e guarda somente seu hash.
 async function criarTokenRecuperacao(usuarioId, ip) {
-  const token = crypto.randomBytes(32).toString('hex');
+  const token = gerarTokenRecuperacao();
   const tokenHash = sha(token);
   const usuario = await porId(usuarioId);
   if (!usuario) throw new Error('Conta não encontrada.');
