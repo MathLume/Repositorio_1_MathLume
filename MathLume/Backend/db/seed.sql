@@ -22,9 +22,9 @@ INSERT INTO pontuacoes
 SELECT
   'n3score' || lpad(g.n::text, 9, '0'),
   'n3seed' || lpad(((g.n - 1) % 10 + 1)::text, 10, '0'),
-  (g.n * 37) % 850 + 100,
+  (g.n * 37) % (((g.n % 15) + 3) * 60 + 1),
   (g.n % 12) + 1,
-  (g.n % 8),
+  (g.n % ((g.n % 15) + 4)),
   (g.n % 15) + 3,
   CASE WHEN g.n % 2 = 0 THEN 'finito' ELSE 'infinito' END,
   CASE WHEN g.n % 3 = 0 THEN 'dificil'
