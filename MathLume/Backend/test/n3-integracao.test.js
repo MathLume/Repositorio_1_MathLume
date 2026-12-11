@@ -93,3 +93,18 @@ test('integração: perfil administrador possui permissões administrativas', { 
 if (banco) {
   test.after(async () => { await banco.fechar(); });
 }
+
+test('integração: consulta de auditoria com 10 mil eventos fica abaixo de 500 ms', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  const inicio = process.hrtime.bigint();
+  const resultado = await banco.listarAuditoria({
+    inicio: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    atorId: usuario.id,
+    acao: 'auditoria:benchmark',
+    pagina: 1,
+    limite: 20
+  });
+  const duracaoMs = Number(process.hrtime.bigint() - inicio) / 1e6;
+  assert.ok(resultado.total > 0, 'a massa de benchmark deve estar carregada');
+  assert.ok(duracaoMs < 500, 'consulta levou ' + duracaoMs.toFixed(2) + ' ms');
+});
