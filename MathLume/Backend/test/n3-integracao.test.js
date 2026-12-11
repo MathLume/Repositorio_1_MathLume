@@ -182,6 +182,7 @@ test('integração: permissões respeitam a matriz oficial dos três perfis', { 
   for (const usuario of [admin, operador, visitante]) {
     assert.equal(await banco.temPermissao(usuario.id, 'usuarios:ler'), true);
     assert.equal(await banco.temPermissao(usuario.id, 'recuperacao:solicitar'), true);
+    assert.equal(await banco.temPermissao(usuario.id, 'recuperacao:redefinir'), true);
   }
   assert.equal(await banco.temPermissao(operador.id, 'usuarios:criar'), true);
   assert.equal(await banco.temPermissao(operador.id, 'usuarios:alterar_proprio'), true);
@@ -191,4 +192,5 @@ test('integração: permissões respeitam a matriz oficial dos três perfis', { 
   assert.equal(await banco.temPermissao(visitante.id, 'usuarios:alterar_proprio'), false);
   assert.equal(await banco.temPermissao(visitante.id, 'perfis:gerenciar'), false);
   assert.equal(await banco.temPermissao(admin.id, 'perfis:gerenciar'), true);
+  assert.equal(await banco.temPermissao(admin.id, 'usuarios:alterar_proprio'), true);
 });
