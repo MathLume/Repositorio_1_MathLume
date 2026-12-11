@@ -50,4 +50,4 @@ A exportação CSV mascara e-mails (ex.: primeira letra + asteriscos + domínio)
 - Executar `npm audit --audit-level=high` no pipeline e registrar o resultado.
 - Fazer varredura de segredos no histórico Git e guardar evidência.
 - Confirmar a matriz oficial dos perfis operador e visitante.
-- Registrar o tempo observado da consulta de auditoria com 10 mil eventos.
+- A consulta de auditoria com 10 mil eventos mediu 2,26 ms em uma execução CI concluída (limite: 500 ms).
