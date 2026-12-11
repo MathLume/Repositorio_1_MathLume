@@ -191,6 +191,37 @@ async function renomearUsuario(id, nome, atorId, ip) {
   } finally { client.release(); }
 }
 
+async function atualizarMeuUsuario(id, dados, atorId, ip) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const antes = await client.query(
+      'SELECT id, usuario, email, papel, perfil_id FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE',
+      [id]
+    );
+    if (!antes.rowCount) { await client.query('COMMIT'); return null; }
+    const atualizado = await client.query(
+      'UPDATE usuarios SET usuario = $2, email = $3 WHERE id = $1 RETURNING ' + COLS_USUARIO,
+      [id, dados.usuario, String(dados.email).toLowerCase()]
+    );
+    await gravarAuditoria({
+      atorId,
+      acao: 'usuario:alterar',
+      entidade: 'usuarios',
+      entidadeId: id,
+      ip,
+      dadosAntes: { id, usuario: antes.rows[0].usuario, email: antes.rows[0].email },
+      dadosDepois: { id, usuario: atualizado.rows[0].usuario, email: atualizado.rows[0].email }
+    }, client);
+    await client.query('COMMIT');
+    return atualizado.rows[0];
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e && e.code === '23505') tratarUnico(e);
+    throw e;
+  } finally { client.release(); }
+}
+
 async function atualizarUsuarioAdmin(id, dados, atorId, ip) {
   const papelLegado = dados.perfil === 'administrador' ? 'admin' : 'usuario';
   const client = await pool.connect();
@@ -665,6 +696,7 @@ module.exports = {
   contaAdmins,
   criarUsuario,
   renomearUsuario,
+  atualizarMeuUsuario,
   atualizarUsuarioAdmin,
   promoverAdmin,
   excluirUsuario,
