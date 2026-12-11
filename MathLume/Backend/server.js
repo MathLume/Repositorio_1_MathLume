@@ -319,6 +319,31 @@ rota('POST', '/api/admin/usuarios/:id/restaurar', async (req, url, id) => {
   return { ok: true };
 });
 
+rota('GET', '/api/admin/perfis', async (req) => {
+  await exigePermissao(req, 'perfis:gerenciar');
+  return { perfis: await banco.listarPerfisPermissoes() };
+});
+
+rota('PUT', '/api/admin/perfis/:id/permissoes', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
+  const perfilId = Number(id);
+  if (!Number.isInteger(perfilId) || perfilId <= 0) throw new ErroHttp(400, 'Identificador de perfil inválido.');
+  const permissoes = (await lerCorpo(req)).permissoes;
+  if (!Array.isArray(permissoes) || permissoes.length > 30 ||
+      permissoes.some((p) => typeof p !== 'string') ||
+      new Set(permissoes).size !== permissoes.length) {
+    throw new ErroHttp(400, 'Informe uma lista válida de permissões sem duplicidades.');
+  }
+  try {
+    const ok = await banco.definirPermissoesPerfil(perfilId, permissoes, adm.id, ipDe(req));
+    if (!ok) throw new ErroHttp(404, 'Perfil não encontrado.');
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ErroHttp) throw e;
+    throw new ErroHttp(400, e.message);
+  }
+});
+
 rota('GET', '/api/admin/auditoria', async (req, url) => {
   await exigePermissao(req, 'auditoria:ler');
   return banco.listarAuditoria({
