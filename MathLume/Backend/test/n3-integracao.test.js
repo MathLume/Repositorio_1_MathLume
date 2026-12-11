@@ -26,8 +26,10 @@ test('integração: somente hash do token é persistido', { skip: !temBanco }, a
 test('integração: token válido redefine senha e grava auditoria', { skip: !temBanco }, async () => {
   const usuario = await banco.porEmail(emailTeste);
   const senhaAnterior = usuario.senha_hash;
+  const sessaoAnterior = await banco.criarSessao(usuario.id);
   const token = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
   await banco.redefinirSenhaAdmin(token, 'NovaSenhaN3!2026', '127.0.0.1');
+  assert.equal(await banco.usuarioDaSessao(sessaoAnterior), null);
   const atualizado = await banco.porEmail(emailTeste);
   assert.notEqual(atualizado.senha_hash, senhaAnterior);
   const evento = await banco.pool.query(
