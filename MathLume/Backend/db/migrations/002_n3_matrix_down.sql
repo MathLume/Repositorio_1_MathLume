@@ -5,7 +5,7 @@ DELETE FROM perfil_permissoes
 WHERE perfil_id IN (SELECT id FROM perfis WHERE nome IN ('visitante', 'operador'))
   AND permissao_id IN (
     SELECT id FROM permissoes
-    WHERE codigo IN ('usuarios:ler', 'pontuacoes:ler', 'usuarios:criar', 'usuarios:alterar_proprio')
+    WHERE codigo IN ('usuarios:ler', 'pontuacoes:ler', 'usuarios:criar', 'usuarios:alterar_proprio', 'recuperacao:solicitar', 'recuperacao:redefinir')
   );
 
 DELETE FROM permissoes WHERE codigo = 'usuarios:alterar_proprio';
