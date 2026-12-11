@@ -214,3 +214,28 @@ test('API: operador não pode excluir registros nem consultar auditoria', { skip
   });
   assert.equal(auditoria.status, 403);
 });
+
+test('API: login incorreto retorna 401 e registra falha na auditoria', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail('n3_teste_1@example.test');
+  await banco.pool.query(
+    'UPDATE usuarios SET senha_hash = $1 WHERE id = $2',
+    [banco.hashSenha('SenhaDeTeste!2026'), admin.id]
+  );
+  const sucesso = await fetch(base + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: admin.email, senha: 'SenhaDeTeste!2026' })
+  });
+  assert.equal(sucesso.status, 200);
+  const falha = await fetch(base + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: admin.email, senha: 'SenhaErrada!2026' })
+  });
+  assert.equal(falha.status, 401);
+  const evento = await banco.pool.query(
+    "SELECT id FROM auditoria WHERE ator_id = $1 AND acao = 'login:falha' ORDER BY id DESC LIMIT 1",
+    [admin.id]
+  );
+  assert.equal(evento.rowCount, 1);
+});
