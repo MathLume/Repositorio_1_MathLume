@@ -94,6 +94,7 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 - [STRIDE e inventário LGPD](docs/n3/seguranca-stride-lgpd.md)
 - [Roteiro do vídeo de demonstração](docs/n3/roteiro-video.md)
 - [Decisões técnicas para a PR](docs/n3/decisoes-tecnicas.md)
+- [Descrição sugerida da PR](docs/n3/descricao-pr.md)
 
 ## Declaração de uso de IA
 
