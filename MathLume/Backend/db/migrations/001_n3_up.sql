@@ -2,6 +2,11 @@
 -- PostgreSQL / Neon. Executar somente na branch de testes antes de produção.
 BEGIN;
 
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  versao VARCHAR(40) PRIMARY KEY,
+  aplicada_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE perfis (
   id BIGSERIAL PRIMARY KEY,
   nome VARCHAR(20) NOT NULL UNIQUE,
@@ -85,5 +90,7 @@ CREATE INDEX auditoria_periodo_idx ON auditoria(ocorrido_em DESC);
 CREATE INDEX auditoria_ator_idx ON auditoria(ator_id, ocorrido_em DESC);
 CREATE INDEX auditoria_acao_idx ON auditoria(acao, ocorrido_em DESC);
 CREATE INDEX auditoria_entidade_idx ON auditoria(entidade, entidade_id);
+
+INSERT INTO schema_migrations (versao) VALUES ('001_n3') ON CONFLICT (versao) DO NOTHING;
 
 COMMIT;
