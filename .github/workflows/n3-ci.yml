@@ -53,6 +53,7 @@ jobs:
         run: npm run test:coverage --prefix MathLume/Backend
       - name: Verify migration rollback and reapply
         run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d mathlume_test -v ON_ERROR_STOP=1 -f MathLume/Backend/db/migrations/002_n3_matrix_down.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d mathlume_test -v ON_ERROR_STOP=1 -f MathLume/Backend/db/migrations/001_n3_down.sql
           npm run db:migrate --prefix MathLume/Backend
       - name: Scan Git history for secrets
