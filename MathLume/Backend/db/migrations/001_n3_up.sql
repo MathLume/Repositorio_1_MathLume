@@ -48,6 +48,14 @@ INSERT INTO permissoes (codigo, descricao) VALUES
   ('recuperacao:solicitar', 'Solicitar recuperação de senha.'),
   ('recuperacao:redefinir', 'Redefinir senha com token válido.');
 
+-- O administrador recebe todas as permissões; as permissões dos demais perfis
+-- serão atribuídas conforme a matriz oficial da atividade, sem presumir regras.
+INSERT INTO perfil_permissoes (perfil_id, permissao_id)
+SELECT p.id, pe.id
+  FROM perfis p
+ CROSS JOIN permissoes pe
+ WHERE p.nome = 'administrador';
+
 -- Mantém a coluna papel durante a migração gradual para não quebrar a API existente.
 ALTER TABLE usuarios
   ADD COLUMN perfil_id BIGINT REFERENCES perfis(id) ON DELETE RESTRICT,
