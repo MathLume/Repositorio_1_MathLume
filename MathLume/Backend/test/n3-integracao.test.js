@@ -136,3 +136,41 @@ test('integração: permissões do administrador não podem ser removidas', { sk
   );
   assert.equal(await banco.temPermissao(admin.id, 'auditoria:ler'), true);
 });
+
+test('integração: atualização administrativa altera usuário e grava auditoria', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  const operador = await banco.porEmail('n3_teste_2@example.test');
+  const nomeOriginal = operador.usuario;
+  await banco.atualizarUsuarioAdmin(
+    operador.id,
+    { usuario: 'n3_teste_2_edit', email: operador.email, perfil: 'operador' },
+    admin.id,
+    '127.0.0.1'
+  );
+  const atualizado = await banco.porEmail(operador.email);
+  assert.equal(atualizado.usuario, 'n3_teste_2_edit');
+  const evento = await banco.pool.query(
+    "SELECT id FROM auditoria WHERE ator_id = $1 AND entidade_id = $2 AND acao = 'usuario:alterar' ORDER BY id DESC LIMIT 1",
+    [admin.id, operador.id]
+  );
+  assert.equal(evento.rowCount, 1);
+  await banco.atualizarUsuarioAdmin(
+    operador.id,
+    { usuario: nomeOriginal, email: operador.email, perfil: 'operador' },
+    admin.id,
+    '127.0.0.1'
+  );
+});
+
+test('integração: não permite remover o último administrador', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  await assert.rejects(
+    banco.atualizarUsuarioAdmin(
+      admin.id,
+      { usuario: admin.usuario, email: admin.email, perfil: 'visitante' },
+      admin.id,
+      '127.0.0.1'
+    ),
+    /último administrador/
+  );
+});
