@@ -38,7 +38,7 @@ const um = async (sql, params) => (await q(sql, params))[0] || null;
 
 const novoId = () => crypto.randomBytes(6).toString('hex'); // ex.: "a3f9c21b04e7"
 const DATA = (col) => "to_char(" + col + " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')";
-const COLS_USUARIO = 'id, usuario, email, papel, ' + DATA('criado_em') + ' AS criado_em';
+const COLS_USUARIO = 'id, usuario, email, papel, perfil_id, ' + DATA('criado_em') + ' AS criado_em';
 
 /* ---------- inicialização ---------- */
 async function iniciar() {
@@ -103,16 +103,20 @@ function tratarUnico(e) {
 }
 
 // Com senha_hash (usado no login). Não devolva isto para o navegador.
-const porEmail   = (email) => um('SELECT ' + COLS_USUARIO + ', senha_hash FROM usuarios WHERE lower(email) = lower($1)', [email]);
-const porUsuario = (nome)  => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE lower(usuario) = lower($1)', [nome]);
-const porId      = (id)    => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE id = $1', [String(id)]);
-const contaAdmins = async () => (await um("SELECT count(*)::int AS n FROM usuarios WHERE papel = 'admin'")).n;
+const porEmail   = (email) => um('SELECT ' + COLS_USUARIO + ', senha_hash FROM usuarios WHERE lower(email) = lower($1) AND excluido_em IS NULL', [email]);
+const porUsuario = (nome)  => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE lower(usuario) = lower($1) AND excluido_em IS NULL', [nome]);
+const porId      = (id)    => um('SELECT ' + COLS_USUARIO + ' FROM usuarios WHERE id = $1 AND excluido_em IS NULL', [String(id)]);
+const contaAdmins = async () => (await um("SELECT count(*)::int AS n FROM usuarios WHERE papel = 'admin' AND excluido_em IS NULL")).n;
 
 async function criarUsuario({ usuario, email, senha, papel }) {
+  const perfil = papel === 'admin' || papel === 'administrador'
+    ? 'administrador'
+    : papel === 'operador' ? 'operador' : 'visitante';
+  const papelLegado = perfil === 'administrador' ? 'admin' : 'usuario';
   try {
     return await um(
-      'INSERT INTO usuarios (id, usuario, email, senha_hash, papel) VALUES ($1, $2, $3, $4, $5) RETURNING ' + COLS_USUARIO,
-      [novoId(), usuario, String(email).toLowerCase(), hashSenha(senha), papel === 'admin' ? 'admin' : 'usuario']
+      'INSERT INTO usuarios (id, usuario, email, senha_hash, papel, perfil_id) VALUES ($1, $2, $3, $4, $5, (SELECT id FROM perfis WHERE nome = $6)) RETURNING ' + COLS_USUARIO,
+      [novoId(), usuario, String(email).toLowerCase(), hashSenha(senha), papelLegado, perfil]
     );
   } catch (e) { tratarUnico(e); }
 }
@@ -124,14 +128,24 @@ async function renomearUsuario(id, nome) {
 
 async function promoverAdmin(id, senha) {
   const r = senha
-    ? await pool.query("UPDATE usuarios SET papel = 'admin', senha_hash = $2 WHERE id = $1", [id, hashSenha(senha)])
-    : await pool.query("UPDATE usuarios SET papel = 'admin' WHERE id = $1", [id]);
+    ? await pool.query("UPDATE usuarios SET papel = 'admin', perfil_id = (SELECT id FROM perfis WHERE nome = 'administrador'), senha_hash = $2 WHERE id = $1 AND excluido_em IS NULL", [id, hashSenha(senha)])
+    : await pool.query("UPDATE usuarios SET papel = 'admin', perfil_id = (SELECT id FROM perfis WHERE nome = 'administrador') WHERE id = $1 AND excluido_em IS NULL", [id]);
   return r.rowCount > 0;
 }
 
-// As pontuações e sessões do usuário somem junto (ON DELETE CASCADE).
+// Exclusão lógica: preserva pontuações e histórico para auditoria.
 async function excluirUsuario(id) {
-  return (await pool.query('DELETE FROM usuarios WHERE id = $1', [id])).rowCount > 0;
+  return (await pool.query(
+    'UPDATE usuarios SET excluido_em = now() WHERE id = $1 AND excluido_em IS NULL',
+    [id]
+  )).rowCount > 0;
+}
+
+async function restaurarUsuario(id) {
+  return (await pool.query(
+    'UPDATE usuarios SET excluido_em = NULL WHERE id = $1 AND excluido_em IS NOT NULL',
+    [id]
+  )).rowCount > 0;
 }
 
 /* ---------- pontuações ---------- */
@@ -245,12 +259,25 @@ async function criarSessao(usuarioId) {
 function usuarioDaSessao(token) {
   if (!token) return null;
   return um(
-    'SELECT u.id, u.usuario, u.email, u.papel, ' + DATA('u.criado_em') + ' AS criado_em' +
-    ' FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = $1 AND s.expira_em > now()',
+    'SELECT u.id, u.usuario, u.email, u.papel, u.perfil_id, ' + DATA('u.criado_em') + ' AS criado_em' +
+    ' FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token_hash = $1 AND s.expira_em > now() AND u.excluido_em IS NULL',
     [sha(token)]
   );
 }
 const encerrarSessao = (token) => pool.query('DELETE FROM sessoes WHERE token_hash = $1', [sha(token)]);
+
+async function temPermissao(usuarioId, codigo) {
+  return !!(await um(
+    `SELECT 1
+       FROM usuarios u
+       JOIN perfil_permissoes pp ON pp.perfil_id = u.perfil_id
+       JOIN permissoes pe ON pe.id = pp.permissao_id
+      WHERE u.id = $1
+        AND u.excluido_em IS NULL
+        AND pe.codigo = $2`,
+    [usuarioId, codigo]
+  ));
+}
 const limparSessoesExpiradas = () => pool.query('DELETE FROM sessoes WHERE expira_em <= now()');
 
 /* ---------- recuperação de senha administrativa ---------- */
@@ -352,6 +379,8 @@ module.exports = {
   renomearUsuario,
   promoverAdmin,
   excluirUsuario,
+  restaurarUsuario,
+  temPermissao,
   adicionarPontuacao,
   zerarPontuacoesUsuario,
   zerarTodasPontuacoes,
