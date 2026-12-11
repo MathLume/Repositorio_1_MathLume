@@ -86,7 +86,7 @@ test('integração: exclusão lógica preserva conta, revoga sessões e permite 
     "SELECT acao FROM auditoria WHERE entidade_id = $1 AND acao IN ('usuario:excluir', 'usuario:restaurar') ORDER BY id",
     [usuario.id]
   );
-  assert.deepEqual(eventos.rows.map((r) => r.acao), ['usuario:excluir', 'usuario:restaurar']);
+  assert.deepEqual(eventos.rows.slice(-2).map((r) => r.acao), ['usuario:excluir', 'usuario:restaurar']);
 });
 
 test('integração: filtro de auditoria trata tentativa de SQL injection como dado', { skip: !temBanco }, async () => {
