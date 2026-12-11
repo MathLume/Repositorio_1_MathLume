@@ -74,16 +74,22 @@ async function iniciar() {
       versao VARCHAR(40) PRIMARY KEY,
       aplicada_em TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
-    const aplicada = await client.query(
-      'SELECT 1 FROM schema_migrations WHERE versao = $1',
-      ['001_n3']
-    );
-    if (!aplicada.rowCount) {
-      const migration = fs.readFileSync(
-        path.join(__dirname, 'db', 'migrations', '001_n3_up.sql'),
-        'utf8'
+    const migrations = [
+      { versao: '001_n3', arquivo: '001_n3_up.sql' },
+      { versao: '002_n3_matrix', arquivo: '002_n3_matrix_up.sql' }
+    ];
+    for (const item of migrations) {
+      const aplicada = await client.query(
+        'SELECT 1 FROM schema_migrations WHERE versao = $1',
+        [item.versao]
       );
-      await client.query(migration);
+      if (!aplicada.rowCount) {
+        const migration = fs.readFileSync(
+          path.join(__dirname, 'db', 'migrations', item.arquivo),
+          'utf8'
+        );
+        await client.query(migration);
+      }
     }
   } catch (erro) {
     // Se a migration falhar dentro de BEGIN, libera a conexão sem transação abortada.
