@@ -128,3 +128,83 @@ test('API: administrador pode atualizar cadastro e perfil do usuário', { skip: 
   });
   assert.equal(restaurar.status, 200);
 });
+
+test('API: visitante e operador podem listar EP sem exposição de e-mail', { skip: !temBanco }, async () => {
+  for (const email of ['n3_teste_5@example.test', 'n3_teste_2@example.test']) {
+    const token = await tokenDo(email);
+    const resposta = await fetch(base + '/api/usuarios', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    assert.equal(resposta.status, 200);
+    const corpo = await resposta.json();
+    assert.ok(Array.isArray(corpo.usuarios));
+    assert.equal(Object.prototype.hasOwnProperty.call(corpo.usuarios[0] || {}, 'email'), false);
+  }
+});
+
+test('API: operador cria usuário como visitante, mas visitante não pode criar', { skip: !temBanco }, async () => {
+  const visitante = await tokenDo('n3_teste_5@example.test');
+  const dados = {
+    usuario: 'n3_novo_' + Date.now().toString(36),
+    email: 'n3_novo_' + Date.now() + '@example.test',
+    senha: 'SenhaForte!2026'
+  };
+  const negada = await fetch(base + '/api/usuarios', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + visitante, 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados)
+  });
+  assert.equal(negada.status, 403);
+
+  const operador = await tokenDo('n3_teste_2@example.test');
+  const criada = await fetch(base + '/api/usuarios', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + operador, 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados)
+  });
+  assert.equal(criada.status, 201);
+  const usuario = await banco.porEmail(dados.email);
+  assert.ok(usuario);
+  const perfil = await banco.pool.query('SELECT nome FROM perfis WHERE id = $1', [usuario.perfil_id]);
+  assert.equal(perfil.rows[0].nome, 'visitante');
+});
+
+test('API: operador edita somente o próprio registro; visitante não edita', { skip: !temBanco }, async () => {
+  const operador = await banco.porEmail('n3_teste_2@example.test');
+  const tokenOperador = await banco.criarSessao(operador.id);
+  const atualizada = await fetch(base + '/api/me', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + tokenOperador, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'n3_teste_2_self' })
+  });
+  assert.equal(atualizada.status, 200);
+  const restaurada = await fetch(base + '/api/me', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + tokenOperador, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'n3_teste_2' })
+  });
+  assert.equal(restaurada.status, 200);
+
+  const visitante = await tokenDo('n3_teste_5@example.test');
+  const negada = await fetch(base + '/api/me', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + visitante, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'visitante_editado' })
+  });
+  assert.equal(negada.status, 403);
+});
+
+test('API: operador não pode excluir registros nem consultar auditoria', { skip: !temBanco }, async () => {
+  const operador = await banco.porEmail('n3_teste_2@example.test');
+  const token = await banco.criarSessao(operador.id);
+  const alvo = await banco.porEmail('n3_teste_5@example.test');
+  const excluir = await fetch(base + '/api/admin/usuarios/' + alvo.id, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  assert.equal(excluir.status, 403);
+  const auditoria = await fetch(base + '/api/admin/auditoria', {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  assert.equal(auditoria.status, 403);
+});
