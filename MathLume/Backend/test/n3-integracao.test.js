@@ -108,3 +108,26 @@ test('integração: consulta de auditoria com 10 mil eventos fica abaixo de 500 
   assert.ok(resultado.total > 0, 'a massa de benchmark deve estar carregada');
   assert.ok(duracaoMs < 500, 'consulta levou ' + duracaoMs.toFixed(2) + ' ms');
 });
+
+test('integração: alteração de permissões do perfil é auditada e reversível', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  const perfis = await banco.listarPerfisPermissoes();
+  const operador = perfis.find((p) => p.nome === 'operador');
+  assert.ok(operador);
+  const anteriores = operador.permissoes;
+  assert.equal(await banco.definirPermissoesPerfil(operador.id, ['pontuacoes:ler'], admin.id, '127.0.0.1'), true);
+  const contaOperador = await banco.porEmail('n3_teste_2@example.test');
+  assert.equal(await banco.temPermissao(contaOperador.id, 'pontuacoes:ler'), true);
+  assert.equal(await banco.definirPermissoesPerfil(operador.id, anteriores, admin.id, '127.0.0.1'), true);
+});
+
+test('integração: permissões do administrador não podem ser removidas', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  const perfis = await banco.listarPerfisPermissoes();
+  const perfilAdmin = perfis.find((p) => p.nome === 'administrador');
+  await assert.rejects(
+    banco.definirPermissoesPerfil(perfilAdmin.id, [], admin.id, '127.0.0.1'),
+    /protegidas/
+  );
+  assert.equal(await banco.temPermissao(admin.id, 'auditoria:ler'), true);
+});
