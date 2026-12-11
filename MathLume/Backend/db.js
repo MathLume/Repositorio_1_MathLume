@@ -553,6 +553,7 @@ async function criarTokenRecuperacao(usuarioId, ip) {
   const tokenHash = sha(token);
   const usuario = await porId(usuarioId);
   if (!usuario) throw new Error('Conta não encontrada.');
+  if (!(await temPermissao(usuarioId, 'recuperacao:solicitar'))) throw new Error('Perfil sem permissão para recuperação.');
 
   const client = await pool.connect();
   try {
@@ -596,6 +597,12 @@ async function redefinirSenhaAdmin(token, novaSenha, ip) {
           AND r.expira_em > now()
           AND r.utilizado_em IS NULL
           AND u.excluido_em IS NULL
+          AND EXISTS (
+            SELECT 1 FROM perfil_permissoes pp
+            JOIN permissoes pe ON pe.id = pp.permissao_id
+            WHERE pp.perfil_id = u.perfil_id
+              AND pe.codigo = 'recuperacao:redefinir'
+          )
         FOR UPDATE OF r`,
       [tokenHash]
     );
@@ -616,7 +623,7 @@ async function redefinirSenhaAdmin(token, novaSenha, ip) {
       [resultado.rows[0].id]
     );
 
-    // Encerra todas as sessões anteriores do administrador.
+    // Encerra todas as sessões anteriores da conta.
     await client.query(
       'DELETE FROM sessoes WHERE usuario_id = $1',
       [usuarioId]
