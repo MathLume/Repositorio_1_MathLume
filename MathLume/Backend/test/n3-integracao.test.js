@@ -212,4 +212,15 @@ test('integração: criação de usuário e evento de auditoria são atômicos',
   );
   assert.equal(evento.rowCount, 1);
   assert.equal(evento.rows[0].dados_depois.perfil, 'visitante');
+
+  const emailFalha = 'n3_rollback_' + sufixo + '@example.test';
+  await assert.rejects(banco.criarUsuario({
+    usuario: 'n3_rollback_' + sufixo,
+    email: emailFalha,
+    senha: 'SenhaCriacao!2026',
+    papel: 'visitante',
+    atorId: admin.id,
+    ip: 'ip-invalido'
+  }));
+  assert.equal(await banco.porEmail(emailFalha), null);
 });
