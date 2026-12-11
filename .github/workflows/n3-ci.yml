@@ -1,0 +1,51 @@
+name: N3 CI
+
+on:
+  push:
+    branches:
+      - n3/Mariazzy13cstos
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mathlume_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mathlume_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mathlume_test
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply schema and N3 migrations
+        run: npm run db:migrate --prefix MathLume/Backend
+      - name: Load synthetic test data
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d mathlume_test -v ON_ERROR_STOP=1 -f MathLume/Backend/db/seed.sql
+      - name: Run automated tests
+        run: npm test --prefix MathLume/Backend
+      - name: Run test coverage report
+        run: npm run test:coverage --prefix MathLume/Backend
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
