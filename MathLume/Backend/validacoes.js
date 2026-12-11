@@ -13,6 +13,15 @@ function validarNovoUsuario(b, permitirPerfil = false) {
   return { usuario, email, senha, perfil };
 }
 
+function validarAtualizacaoPropria(b) {
+  const usuario = String(b.usuario || '').trim();
+  const email = String(b.email || '').trim().toLowerCase();
+  if (usuario.length < 3 || usuario.length > 24) throw new Error('O usuário deve ter de 3 a 24 caracteres.');
+  if (!/^[\p{L}\p{N}_.-]+$/u.test(usuario)) throw new Error('O usuário só pode ter letras, números, ponto, hífen e _ (sem espaços).');
+  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('E-mail inválido.');
+  return { usuario, email };
+}
+
 function validarAtualizacaoUsuario(b) {
   const usuario = String(b.usuario || '').trim();
   const email = String(b.email || '').trim().toLowerCase();
@@ -71,6 +80,7 @@ function validarPontuacao(b) {
 
 module.exports = {
   validarNovoUsuario,
+  validarAtualizacaoPropria,
   validarAtualizacaoUsuario,
   validarSenha,
   validarTokenRecuperacao,
