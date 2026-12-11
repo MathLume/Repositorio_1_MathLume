@@ -1,0 +1,95 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { hashToken } = require('../seguranca');
+
+const temBanco = !!process.env.DATABASE_URL;
+const banco = temBanco ? require('../db') : null;
+const emailTeste = 'n3_teste_1@example.test';
+
+test('integração: somente hash do token é persistido', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  assert.ok(usuario);
+  const token = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
+  const consulta = await banco.pool.query(
+    'SELECT token_hash, expira_em, utilizado_em FROM recuperacao_senhas WHERE usuario_id = $1',
+    [usuario.id]
+  );
+  assert.equal(consulta.rowCount, 1);
+  assert.equal(consulta.rows[0].token_hash, hashToken(token));
+  assert.notEqual(consulta.rows[0].token_hash, token);
+  assert.ok(consulta.rows[0].expira_em > new Date());
+  assert.equal(consulta.rows[0].utilizado_em, null);
+});
+
+test('integração: token válido redefine senha e grava auditoria', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  const senhaAnterior = usuario.senha_hash;
+  const token = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
+  await banco.redefinirSenhaAdmin(token, 'NovaSenhaN3!2026', '127.0.0.1');
+  const atualizado = await banco.porEmail(emailTeste);
+  assert.notEqual(atualizado.senha_hash, senhaAnterior);
+  const evento = await banco.pool.query(
+    "SELECT id FROM auditoria WHERE ator_id = $1 AND acao = 'senha:redefinir' ORDER BY id DESC LIMIT 1",
+    [usuario.id]
+  );
+  assert.equal(evento.rowCount, 1);
+});
+
+test('integração: token expirado é recusado', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  const token = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
+  await banco.pool.query(
+    "UPDATE recuperacao_senhas SET expira_em = now() - interval '1 minute' WHERE usuario_id = $1",
+    [usuario.id]
+  );
+  await assert.rejects(
+    banco.redefinirSenhaAdmin(token, 'OutraSenhaN3!2026', '127.0.0.1'),
+    /inválido ou expirado/
+  );
+});
+
+test('integração: token usado não pode ser reutilizado', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  const token = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
+  await banco.redefinirSenhaAdmin(token, 'TerceiraSenhaN3!2026', '127.0.0.1');
+  await assert.rejects(
+    banco.redefinirSenhaAdmin(token, 'QuartaSenhaN3!2026', '127.0.0.1'),
+    /inválido ou expirado/
+  );
+});
+
+test('integração: falha na auditoria reverte a alteração do usuário', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  const nomeAnterior = usuario.usuario;
+  await assert.rejects(
+    banco.renomearUsuario(usuario.id, 'NomeRollbackN3', usuario.id, 'ip-invalido')
+  );
+  const depois = await banco.porEmail(emailTeste);
+  assert.equal(depois.usuario, nomeAnterior);
+});
+
+test('integração: exclusão lógica preserva e permite restaurar a conta', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  assert.equal(await banco.excluirUsuario(usuario.id, usuario.id, '127.0.0.1'), true);
+  assert.equal(await banco.porEmail(emailTeste), null);
+  assert.equal(await banco.restaurarUsuario(usuario.id, usuario.id, '127.0.0.1'), true);
+  assert.ok(await banco.porEmail(emailTeste));
+});
+
+test('integração: filtro de auditoria trata tentativa de SQL injection como dado', { skip: !temBanco }, async () => {
+  const resultado = await banco.listarAuditoria({ acao: "' OR 1=1 --", pagina: 1, limite: 20 });
+  assert.equal(resultado.total, 0);
+  assert.deepEqual(resultado.itens, []);
+});
+
+test('integração: perfil administrador possui permissões administrativas', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail(emailTeste);
+  assert.equal(await banco.temPermissao(admin.id, 'auditoria:ler'), true);
+  assert.equal(await banco.temPermissao(admin.id, 'usuarios:excluir'), true);
+});
+
+if (banco) {
+  test.after(async () => { await banco.fechar(); });
+}
