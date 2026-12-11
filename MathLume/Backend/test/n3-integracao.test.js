@@ -82,6 +82,11 @@ test('integração: exclusão lógica preserva conta, revoga sessões e permite 
   await assert.rejects(banco.redefinirSenhaAdmin(tokenRecuperacao, 'SenhaDepoisDeletada!2026', '127.0.0.1'));
   assert.equal(await banco.restaurarUsuario(usuario.id, usuario.id, '127.0.0.1'), true);
   assert.ok(await banco.porEmail(emailTeste));
+  const eventos = await banco.pool.query(
+    "SELECT acao FROM auditoria WHERE entidade_id = $1 AND acao IN ('usuario:excluir', 'usuario:restaurar') ORDER BY id",
+    [usuario.id]
+  );
+  assert.deepEqual(eventos.rows.map((r) => r.acao), ['usuario:excluir', 'usuario:restaurar']);
 });
 
 test('integração: filtro de auditoria trata tentativa de SQL injection como dado', { skip: !temBanco }, async () => {
