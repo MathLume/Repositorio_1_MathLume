@@ -203,6 +203,9 @@ async function excluirUsuario(id, atorId, ip) {
     );
     if (!antes.rowCount) { await client.query('COMMIT'); return false; }
     await client.query('UPDATE usuarios SET excluido_em = now() WHERE id = $1', [id]);
+    // Impede que sessões e tokens de recuperação voltem a funcionar após restauração.
+    await client.query('DELETE FROM sessoes WHERE usuario_id = $1', [id]);
+    await client.query('DELETE FROM recuperacao_senhas WHERE usuario_id = $1', [id]);
     await gravarAuditoria({
       atorId, acao: 'usuario:excluir', entidade: 'usuarios', entidadeId: id, ip,
       dadosAntes: antes.rows[0], dadosDepois: { id, excluido: true }
@@ -447,7 +450,8 @@ async function listarAuditoria(filtros = {}) {
   if (filtros.atorId) adicionar('a.ator_id = ?', filtros.atorId);
   if (filtros.acao) adicionar('a.acao = ?', filtros.acao);
   const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
-  const pagina = Math.max(1, Number(filtros.pagina) || 1);
+  const paginaInformada = Number(filtros.pagina);
+  const pagina = Number.isSafeInteger(paginaInformada) && paginaInformada > 0 ? paginaInformada : 1;
   const limiteMaximo = filtros.exportar ? 10000 : 100;
   const limite = Math.min(limiteMaximo, Math.max(1, Number(filtros.limite) || 20));
   const offset = (pagina - 1) * limite;
