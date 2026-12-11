@@ -109,3 +109,22 @@ test('API: exportação CSV é restrita e mascara dados sensíveis e fórmulas',
   assert.match(csv, /\[redigido\]/);
   assert.doesNotMatch(csv, /segredo-temporario/);
 });
+
+test('API: administrador pode atualizar cadastro e perfil do usuário', { skip: !temBanco }, async () => {
+  const admin = await banco.porEmail('n3_teste_1@example.test');
+  const operador = await banco.porEmail('n3_teste_2@example.test');
+  const token = await banco.criarSessao(admin.id);
+  const resposta = await fetch(base + '/api/admin/usuarios/' + operador.id, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'n3_teste_2_api', email: operador.email, perfil: 'operador' })
+  });
+  assert.equal(resposta.status, 200);
+  assert.equal((await banco.porEmail(operador.email)).usuario, 'n3_teste_2_api');
+  const restaurar = await fetch(base + '/api/admin/usuarios/' + operador.id, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: 'n3_teste_2', email: operador.email, perfil: 'operador' })
+  });
+  assert.equal(restaurar.status, 200);
+});
