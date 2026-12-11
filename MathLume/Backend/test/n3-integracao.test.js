@@ -70,10 +70,14 @@ test('integração: falha na auditoria reverte a alteração do usuário', { ski
   assert.equal(depois.usuario, nomeAnterior);
 });
 
-test('integração: exclusão lógica preserva e permite restaurar a conta', { skip: !temBanco }, async () => {
+test('integração: exclusão lógica preserva conta, revoga sessões e permite restaurar', { skip: !temBanco }, async () => {
   const usuario = await banco.porEmail(emailTeste);
+  const sessao = await banco.criarSessao(usuario.id);
+  const tokenRecuperacao = await banco.criarTokenRecuperacao(usuario.id, '127.0.0.1');
   assert.equal(await banco.excluirUsuario(usuario.id, usuario.id, '127.0.0.1'), true);
   assert.equal(await banco.porEmail(emailTeste), null);
+  assert.equal(await banco.usuarioDaSessao(sessao), null);
+  await assert.rejects(banco.redefinirSenhaAdmin(tokenRecuperacao, 'SenhaDepoisDeletada!2026', '127.0.0.1'));
   assert.equal(await banco.restaurarUsuario(usuario.id, usuario.id, '127.0.0.1'), true);
   assert.ok(await banco.porEmail(emailTeste));
 });
