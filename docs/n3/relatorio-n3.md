@@ -97,7 +97,7 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 
 - Perfis cadastrados: administrador, operador e visitante.
 - A autorização é verificada no backend por `exigePermissao()`; ausência de sessão retorna 401 e falta de permissão retorna 403.
-- O administrador recebe o conjunto completo de permissões. A matriz de operador e visitante está pendente de confirmação da matriz oficial da atividade; não foram atribuídas permissões por suposição.
+- A matriz oficial foi aplicada na migration 002: visitante lista/visualiza; operador lista/visualiza, cria e edita apenas o próprio registro; administrador possui todas as permissões. A checagem ocorre no backend.
 - Cadastro de usuário e alteração de nome, exclusão lógica, restauração e redefinição de senha geram eventos de auditoria na mesma transação da alteração.
 - Login bem-sucedido e falha de login também são registrados.
 - Consulta de auditoria suporta período, usuário, ação e paginação; exportação CSV exige `auditoria:exportar` e mascara e-mail/IP.
@@ -128,7 +128,6 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 
 - Abrir PR único em rascunho para `main`, sem mesclar.
 - Registrar três decisões técnicas no PR.
-- Completar a matriz oficial de permissões de operador/visitante.
 - Atualizar o README com comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
 - Preparar roteiro do vídeo de 5–8 minutos e realizar gravação com tela e voz.
 - Criar a tag `n3-entrega` no último commit em 13/12/2026.
