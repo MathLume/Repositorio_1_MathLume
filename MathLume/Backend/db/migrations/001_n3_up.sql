@@ -98,6 +98,7 @@ CREATE INDEX auditoria_periodo_idx ON auditoria(ocorrido_em DESC);
 CREATE INDEX auditoria_ator_idx ON auditoria(ator_id, ocorrido_em DESC);
 CREATE INDEX auditoria_acao_idx ON auditoria(acao, ocorrido_em DESC);
 CREATE INDEX auditoria_entidade_idx ON auditoria(entidade, entidade_id);
+CREATE INDEX auditoria_ator_acao_periodo_idx ON auditoria(ator_id, acao, ocorrido_em DESC);
 
 INSERT INTO schema_migrations (versao) VALUES ('001_n3') ON CONFLICT (versao) DO NOTHING;
 
