@@ -213,6 +213,10 @@ test('API: operador não pode excluir registros nem consultar auditoria', { skip
     headers: { Authorization: 'Bearer ' + token }
   });
   assert.equal(auditoria.status, 403);
+  const perfis = await fetch(base + '/api/admin/perfis', {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  assert.equal(perfis.status, 403);
 });
 
 test('API: login incorreto retorna 401 e registra falha na auditoria', { skip: !temBanco }, async () => {
