@@ -80,6 +80,13 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Na inspeção inicial de 11/12, a branch estava 8 commits à frente de main. O trabalho subsequente acrescentou commits atômicos de diagnóstico, banco, API, segurança e testes, todos ainda isolados na branch N3.
 - Este diagnóstico descreve a base encontrada e não declara concluídas as Partes B a H.
 
+### Evidências da Parte A — correções em commits separados
+
+- Política de senha mínima de 12 caracteres no formulário administrativo: commit `8f0241e53b9e` (`fix(admin): align password field with 12 character policy`).
+- Proteção para não registrar token de recuperação em logs de produção: commit `f8557215810b` (`fix(security): prevent recovery token exposure in production logs`).
+
+As duas dívidas foram corrigidas em commits distintos e possuem validações automatizadas associadas.
+
 ## 7. Parte B — Modelagem e banco de dados
 
 - DER: `docs/n3/der-n3.md`.
