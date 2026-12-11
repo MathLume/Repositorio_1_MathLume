@@ -8,7 +8,7 @@ SELECT
   'n3seed' || lpad(g.n::text, 10, '0'),
   'n3_teste_' || g.n,
   'n3_teste_' || g.n || '@example.test',
-  '4e334d6174684c756d655365656431:afb82dc2bc80aaf4886cca170c2189e401f75642048dbcd73bce50d0cb5adb16480af3238699966ae378fbd7ab295f3797fcf297b2c5cfdc485ccfbf7b440855',
+  '4e334d6174684c756d65536565643100:fe8288f094465c86153680f6db3dcca223443067689b1f8baad4c593a99bb07b97a4aaae35a95f5f1f4a8da5018410755f5d7e66545f2e61b5ee1b16447dff1b',
   CASE WHEN g.n = 1 THEN 'admin' ELSE 'usuario' END,
   (SELECT id FROM perfis WHERE nome =
     CASE WHEN g.n = 1 THEN 'administrador'
