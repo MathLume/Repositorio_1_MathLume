@@ -40,3 +40,5 @@ A migration `002_n3_matrix_up.sql` associa as permissões de leitura aos três p
 - Exclusão lógica, restauração, consulta/exportação de auditoria e gestão da matriz: somente Administrador.
 
 A recuperação de senha é funcionalidade da Variante B e permanece disponível para os três perfis autenticados/ativos, com resposta pública genérica para não revelar se uma conta existe.
+
+**Exceção de onboarding:** `POST /api/cadastro` permanece como cadastro público inicial já existente na plataforma e sempre cria uma conta com perfil visitante, sem aceitar perfil enviado pelo cliente. Isso não concede a um visitante autenticado a permissão de criar registros; para isso, `POST /api/usuarios` exige `usuarios:criar` e retorna 403 para visitante.
