@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
@@ -53,5 +55,9 @@ jobs:
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -d mathlume_test -v ON_ERROR_STOP=1 -f MathLume/Backend/db/migrations/001_n3_down.sql
           npm run db:migrate --prefix MathLume/Backend
+      - name: Scan Git history for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Audit dependencies
         run: npm audit --audit-level=high
