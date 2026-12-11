@@ -177,27 +177,28 @@ rota('POST', '/api/login', async (req) => {
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
-// Recuperação administrativa: resposta genérica para não revelar se um e-mail existe.
-rota('POST', '/api/admin/recuperacao', async (req) => {
+// Recuperação de senha para qualquer perfil; resposta genérica evita enumeração de contas.
+async function solicitarRecuperacao(req) {
   limitar('recuperacao:' + ipDe(req), 5, 15 * 60000);
   const email = String((await lerCorpo(req)).email || '').trim().toLowerCase();
   if (email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     const usuario = await banco.porEmail(email);
-    if (usuario && usuario.papel === 'admin') {
-      const token = await banco.criarTokenRecuperacao(usuario.id);
-      // Simulação acadêmica: o token só pode aparecer em ambiente não produtivo.
-      // Em produção, registra-se apenas que a solicitação foi processada, sem segredo ou dado pessoal.
+    if (usuario) {
+      const token = await banco.criarTokenRecuperacao(usuario.id, ipDe(req));
+      // Simulação acadêmica: segredo disponível somente fora de produção.
       if (process.env.NODE_ENV === 'production') {
-        console.info('[RECUPERACAO_SIMULADA] Solicitação processada para conta administrativa.');
+        console.info('[RECUPERACAO_SIMULADA] Solicitação processada.');
       } else {
-        console.info('[RECUPERACAO_SIMULADA][DESENVOLVIMENTO] Token temporário gerado para teste:', token);
+        console.info('[RECUPERACAO_SIMULADA][DESENVOLVIMENTO] Token temporário para teste:', token);
       }
     }
   }
-  return { mensagem: 'Se a conta administrativa existir, as instruções de recuperação serão disponibilizadas.' };
-});
+  return { mensagem: 'Se a conta existir, as instruções de recuperação serão disponibilizadas.' };
+}
+rota('POST', '/api/recuperacao', solicitarRecuperacao);
+rota('POST', '/api/admin/recuperacao', solicitarRecuperacao); // compatibilidade com a tela administrativa
 
-rota('POST', '/api/admin/recuperacao/redefinir', async (req) => {
+async function redefinirSenha(req) {
   limitar('redefinir:' + ipDe(req), 5, 15 * 60000);
   const b = await lerCorpo(req);
   const token = String(b.token || '').trim();
@@ -210,7 +211,9 @@ rota('POST', '/api/admin/recuperacao/redefinir', async (req) => {
   } catch (e) {
     throw new ErroHttp(400, 'Token inválido, expirado ou já utilizado.');
   }
-});
+}
+rota('POST', '/api/recuperacao/redefinir', redefinirSenha);
+rota('POST', '/api/admin/recuperacao/redefinir', redefinirSenha); // compatibilidade
 
 rota('POST', '/api/logout', async (req) => {
   const h = req.headers.authorization || '';
