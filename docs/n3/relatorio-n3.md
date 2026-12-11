@@ -125,11 +125,12 @@ O frontend é servido estaticamente pela Vercel. A entrada `api/index.js` encami
 - Workflow: `.github/workflows/n3-ci.yml`; inclui PostgreSQL, migrations, seed, EXPLAIN, testes, cobertura, DOWN/UP, Gitleaks e `npm audit`.
 - A CI já passou em commits anteriores da branch; alterações posteriores continuam sendo revalidadas após cada ajuste.
 
-## 11. Partes F, G e H — pendências de entrega
+## 11. Partes F, G e H — estado da entrega
 
-- Abrir PR único em rascunho para `main`, sem mesclar.
-- Registrar três decisões técnicas no PR.
-- Atualizar o README com comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
-- Preparar roteiro do vídeo de 5–8 minutos e realizar gravação com tela e voz.
-- Criar a tag `n3-entrega` no último commit em 13/12/2026.
-- Conferir a distribuição dos commits em quatro dias distintos (10, 11, 12 e 13/12).
+- [ ] Abrir PR único em rascunho para `main`, sem mesclar.
+- [x] Registrar três decisões técnicas em `docs/n3/decisoes-tecnicas.md`, para reproduzir na descrição da PR.
+- [x] README com instalação em até cinco comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
+- [x] Roteiro de demonstração de 5–8 minutos em `docs/n3/roteiro-video.md`.
+- [ ] Gravar vídeo com tela e voz; não expor segredos nem tokens.
+- [ ] Criar a tag `n3-entrega` no último commit em 13/12/2026.
+- [ ] Completar commits em quatro dias distintos (10, 11, 12 e 13/12); os dias 12 e 13 ainda precisam de commits finais.
