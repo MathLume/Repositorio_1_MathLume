@@ -4,7 +4,7 @@ const { spawnSync } = require('node:child_process');
 
 const resultado = spawnSync(
   process.execPath,
-  ['--experimental-test-coverage', '--test', 'test/n3-validacoes.test.js'],
+  ['--experimental-test-coverage', '--test', '--test-concurrency=1'],
   { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] }
 );
 
@@ -13,21 +13,20 @@ process.stderr.write(resultado.stderr || '');
 
 if (resultado.status !== 0) process.exit(resultado.status || 1);
 
-const linha = (resultado.stdout + '\n' + resultado.stderr)
-  .split(/\r?\n/)
-  .find((texto) => texto.includes('validacoes.js') && /\d+(?:\.\d+)?/.test(texto));
+const relatorio = resultado.stdout + '\n' + resultado.stderr;
+const modulosN3 = ['db.js', 'validacoes.js', 'seguranca.js'];
 
-if (!linha) {
-  console.error('Não foi possível localizar a cobertura de validacoes.js.');
-  process.exit(1);
+for (const modulo of modulosN3) {
+  const linha = relatorio.split(/\r?\n/).find((texto) => texto.includes(modulo) && texto.includes('|'));
+  if (!linha) {
+    console.error('Não foi possível localizar a cobertura de ' + modulo + '.');
+    process.exit(1);
+  }
+  const correspondencia = linha.match(/\|\s*(\d+(?:\.\d+)?)\s*\|/);
+  const coberturaLinhas = correspondencia ? Number(correspondencia[1]) : NaN;
+  if (!Number.isFinite(coberturaLinhas) || coberturaLinhas < 70) {
+    console.error('Cobertura de linhas de ' + modulo + ' abaixo de 70%.');
+    process.exit(1);
+  }
+  console.log('Cobertura de linhas de ' + modulo + ': ' + coberturaLinhas + '% (mínimo: 70%).');
 }
-
-const percentuais = linha.match(/\d+(?:\.\d+)?/g);
-const coberturaLinhas = percentuais ? Number(percentuais[0]) : NaN;
-
-if (!Number.isFinite(coberturaLinhas) || coberturaLinhas < 70) {
-  console.error('Cobertura de linhas de validacoes.js abaixo de 70%.');
-  process.exit(1);
-}
-
-console.log('Cobertura de linhas de validacoes.js: ' + coberturaLinhas + '% (mínimo: 70%).');
