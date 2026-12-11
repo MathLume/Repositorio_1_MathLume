@@ -49,8 +49,8 @@ O arquivo `.env` está no `.gitignore`. O arquivo `.env.example` contém apenas 
 
 ## Migrations e dados de teste
 
-- UP: `MathLume/Backend/db/migrations/001_n3_up.sql`
-- DOWN: `MathLume/Backend/db/migrations/001_n3_down.sql`
+- UP: `001_n3_up.sql` e `002_n3_matrix_up.sql` em `MathLume/Backend/db/migrations/`
+- DOWN: `002_n3_matrix_down.sql` e `001_n3_down.sql` (reverter na ordem inversa)
 - Seed: `MathLume/Backend/db/seed.sql`
 - Consultas: `MathLume/Backend/db/consultas.sql`
 - EXPLAIN antes/depois: `MathLume/Backend/db/benchmark.sql`
@@ -78,7 +78,6 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 
 - O envio de e-mail da recuperação está simulado para o ambiente acadêmico. O token não é registrado em logs de produção.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
-- A matriz final de permissões para operador e visitante precisa ser conferida com o documento oficial da atividade antes da demonstração final.
 - A migration deve ser aplicada primeiro em uma branch de testes/backup do Neon; não executar DOWN em produção.
 
 ## Documentação N3
