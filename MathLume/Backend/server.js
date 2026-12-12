@@ -278,7 +278,20 @@ rota('DELETE', '/api/admin/pontuacoes', async (req) => {
 });
 
 async function tratarApi(req, res, url) {
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
+const origensPermitidas = new Set([
+  'https://mathlume.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+const origem = req.headers.origin;
+const cors = {
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+  Vary: 'Origin',
+};
+if (origensPermitidas.has(origem)) {
+  cors['Access-Control-Allow-Origin'] = origem;
+}
   Object.entries(cors).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
