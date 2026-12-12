@@ -33,8 +33,7 @@ async function garantirAdmin() {
     await criarUsuario({ usuario, email, senha, papel: 'admin' });
     console.log('\n🔐 Usuário ADM criado:');
     console.log('   e-mail: ' + email);
-    console.log('   senha : ' + senha + (gerada ? '   (gerada agora — anote! não será mostrada de novo)' : ''));
-    console.log('   Para criar outro ADM:  node criar-admin.js "nome" "email" "senha"\n');
+    console.log('   senha definida pela variável ADMIN_SENHA e não exibida no log.');
   } catch (e) {
     console.error('Não foi possível criar o ADM inicial:', e.message);
   }
