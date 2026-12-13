@@ -142,3 +142,20 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 - [ ] Gravar vídeo com tela e voz; não expor segredos nem tokens.
 - [ ] Criar a tag `n3-entrega` no último commit em 13/12/2026.
 - [ ] Completar commits em quatro dias distintos (10, 11, 12 e 13/12); os dias 12 e 13 ainda precisam de commits finais.
+
+
+## 12. Limitações conhecidas do módulo
+
+- O envio de e-mail da recuperação de senha permanece simulado para a atividade acadêmica. Em produção, o backend registra apenas que a solicitação foi processada, sem expor token ou e-mail nos logs.
+- A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade com consumidores antigos; a migração completa para `usuarios.perfil_id` depende da atualização desses consumidores.
+- O seed contém dados sintéticos e deve ser executado somente em banco descartável/de teste. Nunca executar o seed nem migrations de reversão diretamente no banco de produção.
+- A política de retenção dos dados pessoais de auditoria e os prazos do inventário LGPD são preliminares e precisam ser aprovados pelo controlador do sistema.
+- **Ponto de conformidade a resolver antes da entrega:** o código atual utiliza `crypto.scrypt` para hash de senha. O enunciado da N3 cita expressamente bcrypt ou Argon2 no RF1. Não declarar esse requisito como plenamente atendido sem substituir/adequar o algoritmo ou obter orientação formal do professor.
+- **Ponto de conformidade a resolver antes da entrega:** a EP identificada neste relatório é `usuarios`. O seed atual contém 10 usuários e 20 pontuações; o enunciado exige pelo menos 20 registros da EP. As pontuações não substituem 20 registros de usuários. Ajustar a massa sintética ou justificar formalmente a interpretação antes de afirmar atendimento integral.
+- A demonstração de vídeo ainda precisa ser gravada pela responsável, com login de cada perfil, ação negada com HTTP 403, auditoria com valores anteriores/posteriores, recuperação da Variante B, CSV, testes e pipeline verde. Não gravar nem divulgar tokens, senhas reais ou connection strings.
+
+## 13. Declaração de uso de IA
+
+Foi utilizado ChatGPT como ferramenta de apoio durante o desenvolvimento da N3, especialmente para planejamento das etapas, explicação e revisão de código, análise de requisitos, elaboração/revisão de testes e preparação da documentação e do roteiro de demonstração.
+
+A ferramenta foi utilizada como apoio, não como substituta da autoria ou da validação técnica. A responsável pela entrega deve revisar o conteúdo final, conferir cada alteração no repositório, executar os testes e ser capaz de explicar as decisões e os trechos de código na arguição oral. As sugestões que não correspondiam ao comportamento real do projeto ou ao enunciado devem ser corrigidas ou descartadas pela responsável antes da entrega.
