@@ -109,7 +109,7 @@ function hashSenha(senha) {
 }
 function confereSenha(senha, guardado) {
   const hash = String(guardado || '');
-  if (/^\\$2[aby]\\$/.test(hash)) {
+  if (/^\$2[aby]\$/.test(hash)) {
     try { return bcrypt.compareSync(String(senha), hash); }
     catch (_) { return false; }
   }
@@ -124,7 +124,7 @@ function confereSenha(senha, guardado) {
 }
 
 async function migrarHashSenhaLegada(usuarioId, senha, hashAtual) {
-  if (/^\\$2[aby]\\$/.test(String(hashAtual || ''))) return false;
+  if (/^\$2[aby]\$/.test(String(hashAtual || ''))) return false;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
