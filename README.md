@@ -12,7 +12,7 @@ Módulo N3 de Perfis, Permissões e Trilha de Auditoria, desenvolvido sobre o ba
 - Trilha de auditoria com ator, ação, entidade, data UTC, IP e valores anteriores/posteriores.
 - Consulta paginada e exportação CSV com mascaramento de dados pessoais.
 - Variante B: recuperação por token criptograficamente aleatório, validade de 30 minutos, hash no banco e uso único.
-- Migrations versionadas UP/DOWN e seed sintético para testes. Senhas novas são armazenadas com bcrypt (custo 12).
+- Migrations versionadas UP/DOWN e seed sintético para testes. Senhas novas são armazenadas com bcrypt (custo 12, com pré-hash SHA-256).
 
 ## Requisitos
 
