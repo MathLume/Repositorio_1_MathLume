@@ -13,7 +13,7 @@ if (!connectionString) {
   process.exit(1);
 }
 
-const local = /@(localhost|127\\.0\\.0\\.1)(:|\\/)/.test(connectionString);
+const local = /@(localhost|127\.0\.0\.1)(:|\\/)/.test(connectionString);
 const pool = new Pool({
   connectionString,
   ssl: local ? false : true,
