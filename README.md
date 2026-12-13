@@ -68,7 +68,7 @@ Usuários sintéticos para validação de perfis:
 - Operador: `n3_teste_2@example.test`
 - Visitante: `n3_teste_5@example.test`
 
-As credenciais sintéticas são definidas somente no seed de teste; nunca reutilize esses dados em produção. A associação de permissões de operador e visitante depende da confirmação da matriz oficial da atividade. Até essa confirmação, esses perfis não recebem permissões administrativas.
+As credenciais sintéticas são definidas somente no seed de teste; nunca reutilize esses dados em produção. A matriz oficial é: visitante pode listar/visualizar; operador pode listar/visualizar, criar e editar apenas o próprio registro; administrador pode executar todas as ações. A API verifica essas permissões no backend.
 
 ## Testes e qualidade
 
@@ -84,6 +84,9 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 
 - O envio de e-mail da recuperação está simulado para o ambiente acadêmico. O token não é registrado em logs de produção.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
+- O seed atual contém 10 usuários e 20 pontuações; como a EP definida na N3 é `usuarios`, completar pelo menos 20 usuários sintéticos antes de declarar atendido o mínimo de 20 registros da EP.
+- O código atual utiliza `crypto.scrypt` para hash de senha; o enunciado cita bcrypt ou Argon2 no RF1. Confirmar/corrigir esse ponto antes da entrega final.
+- A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
 - A migration deve ser aplicada primeiro em uma branch de testes/backup do Neon; não executar DOWN em produção.
 
 ## Documentação N3
@@ -92,7 +95,9 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 - [DER](docs/n3/der-n3.md)
 - [Matriz de permissões](docs/n3/matriz-permissoes.md)
 - [STRIDE e inventário LGPD](docs/n3/seguranca-stride-lgpd.md)
-- [Roteiro do vídeo de demonstração](docs/n3/roteiro-video.md)
+- [Roteiro resumido do vídeo](docs/n3/roteiro-video.md)
+- [Script completo de fala para o vídeo](docs/n3/script-video.md)
+- [Preparação para a arguição oral](docs/n3/arguicao-preparacao.md)
 - [Decisões técnicas para a PR](docs/n3/decisoes-tecnicas.md)
 - [Descrição sugerida da PR](docs/n3/descricao-pr.md)
 
