@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { hashToken } = require('../seguranca');
 const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
 
 const temBanco = !!process.env.DATABASE_URL;
 const banco = temBanco ? require('../db') : null;
@@ -13,6 +14,15 @@ const emailTeste = 'n3_teste_1@example.test';
 test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no login', { skip: !temBanco }, async () => {
   const usuario = await banco.porEmail(emailTeste);
   assert.match(usuario.senha_hash, /^\$2[aby]\$/);
+  const prehash = crypto.createHash('sha256').update('MathLume:bcrypt:v1:', 'utf8').update('TesteN3!2026', 'utf8').digest('base64');
+  const hashLocal = banco.hashSenha('TesteN3!2026');
+  console.log('bcrypt diagnostic', {
+    storedPrefix: usuario.senha_hash.slice(0, 7),
+    storedLength: usuario.senha_hash.length,
+    directCompare: bcrypt.compareSync(prehash, usuario.senha_hash),
+    selfCompare: banco.confereSenha('TesteN3!2026', hashLocal),
+    rawCompare: bcrypt.compareSync('TesteN3!2026', usuario.senha_hash)
+  });
   assert.equal(banco.confereSenha('TesteN3!2026', usuario.senha_hash), true);
 
   const sal = crypto.randomBytes(16).toString('hex');
