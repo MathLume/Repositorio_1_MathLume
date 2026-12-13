@@ -62,3 +62,25 @@ As duas correções escolhidas para esta etapa são:
 2. **Perda ou inconsistência de dados durante a migração:** alterações nas tabelas de usuários e pontuações podem afetar partidas e sessões existentes. Como mitigação, as mudanças serão feitas por migrations versionadas, com script de reversão, e a alteração da EP será gravada na mesma transação que o registro de auditoria.
 
 3. **Queda de desempenho por causa da auditoria:** registrar todas as ações pode aumentar o tempo das consultas, principalmente na consulta filtrada da trilha. Como mitigação, serão criados índices para período, usuário e tipo de ação, e o desempenho será medido com uma carga de 10 mil registros.
+## B. Modelagem e banco de dados
+
+### B.1 DER
+
+```mermaid
+erDiagram
+    PERFIS ||--o{ USUARIOS : "tem"
+    PERFIS ||--o{ PERFIL_PERMISSOES : "libera"
+    PERMISSOES ||--o{ PERFIL_PERMISSOES : "compoe"
+    USUARIOS ||--o{ PONTUACOES : "dono (EP2 para EP)"
+    USUARIOS ||--o{ AUDITORIA : "autor"
+    PONTUACOES ||--o{ AUDITORIA : "acao registrada"
+    PERFIS { int id PK string nome UK }
+    PERMISSOES { int id PK string codigo UK string descricao }
+    PERFIL_PERMISSOES { int perfil_id FK int permissao_id FK }
+    USUARIOS { string id PK string usuario UK string email UK string senha_hash int perfil_id FK }
+    PONTUACOES { string id PK string usuario_id FK int pontos timestamptz excluido_em }
+    AUDITORIA { bigint id PK string usuario_id FK string tabela string registro_id string acao jsonb antes jsonb depois timestamptz criado_em }
+    BLOQUEIOS_LOGIN { int id PK string email UK int falhas timestamptz primeira_falha_em timestamptz bloqueado_ate }
+```
+
+O modelo está na 3ª Forma Normal: perfil e permissão ficam em tabelas próprias, sem repetir o nome do perfil em cada usuário, e a auditoria guarda os valores antes/depois em JSONB só no registro histórico, sem duplicar os dados vivos das tabelas.
