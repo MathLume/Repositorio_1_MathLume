@@ -3,10 +3,34 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { hashToken } = require('../seguranca');
+const crypto = require('node:crypto');
 
 const temBanco = !!process.env.DATABASE_URL;
 const banco = temBanco ? require('../db') : null;
 const emailTeste = 'n3_teste_1@example.test';
+
+
+test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no login', { skip: !temBanco }, async () => {
+  const usuario = await banco.porEmail(emailTeste);
+  assert.match(usuario.senha_hash, /^\\$2[aby]\\$/);
+  assert.equal(banco.confereSenha('TesteN3!2026', usuario.senha_hash), true);
+
+  const sal = crypto.randomBytes(16).toString('hex');
+  const hashLegado = sal + ':' + crypto.scryptSync('TesteN3!2026', sal, 64).toString('hex');
+  await banco.pool.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [hashLegado, usuario.id]);
+  assert.equal(banco.confereSenha('TesteN3!2026', hashLegado), true);
+  assert.equal(await banco.migrarHashSenhaLegada(usuario.id, 'TesteN3!2026', hashLegado), true);
+
+  const atualizado = await banco.porEmail(emailTeste);
+  assert.match(atualizado.senha_hash, /^\\$2[aby]\\$/);
+  assert.equal(banco.confereSenha('TesteN3!2026', atualizado.senha_hash), true);
+  assert.equal(banco.confereSenha('senha-incorreta', atualizado.senha_hash), false);
+});
+
+test('integração: seed possui pelo menos vinte usuários da EP', { skip: !temBanco }, async () => {
+  const r = await banco.pool.query("SELECT count(*)::int AS total FROM usuarios WHERE id LIKE 'n3seed%' AND email LIKE '%@example.test'");
+  assert.ok(r.rows[0].total >= 20, 'a EP usuarios precisa de pelo menos 20 registros sintéticos');
+});
 
 test('integração: somente hash do token é persistido', { skip: !temBanco }, async () => {
   const usuario = await banco.porEmail(emailTeste);
