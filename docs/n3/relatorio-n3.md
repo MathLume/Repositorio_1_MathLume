@@ -134,14 +134,17 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 
 ## 11. Partes F, G e H — estado da entrega
 
-- [ ] Abrir PR único em rascunho para `main`, sem mesclar.
-- [x] Registrar três decisões técnicas em `docs/n3/decisoes-tecnicas.md`, para reproduzir na descrição da PR.
-- [x] Preparar descrição da PR em `docs/n3/descricao-pr.md`.
-- [x] README com instalação em até cinco comandos, variáveis, perfis de teste, selo CI, limitações e declaração de uso de IA.
-- [x] Roteiro de demonstração de 5–8 minutos em `docs/n3/roteiro-video.md`.
-- [ ] Gravar vídeo com tela e voz; não expor segredos nem tokens.
-- [ ] Criar a tag `n3-entrega` no último commit em 13/12/2026.
-- [ ] Completar commits em quatro dias distintos (10, 11, 12 e 13/12); os dias 12 e 13 ainda precisam de commits finais.
+- [x] Issue épica #121 e oito sub-issues #122–#129 criadas, atribuídas e identificadas com a label `n3`.
+- [x] Pull Request #132 aberta da branch pessoal para `main`; foi convertida para Draft nesta revisão e permanece sem merge. Observação: a conversão ocorreu depois da abertura, portanto não comprova o requisito histórico de ter permanecido Draft desde o primeiro dia.
+- [x] Três decisões técnicas documentadas em `docs/n3/decisoes-tecnicas.md`; rascunhos dos três comentários de autorrevisão estão em `docs/n3/rascunhos-autorrevisao-pr.md`. **Ainda é necessário que a responsável revise e publique os três comentários na conversa da PR.**
+- [x] Descrição da PR preparada em `docs/n3/descricao-pr.md`; conferir se o corpo da PR contém resumo, issues relacionadas, instruções de teste, riscos e checklist.
+- [x] README com instalação em até cinco comandos, variáveis, usuários sintéticos por perfil e selo da CI.
+- [x] Relatório complementado com limitações conhecidas e declaração de uso de IA.
+- [x] Script de fala do vídeo em `docs/n3/script-video.md` e preparação para arguição em `docs/n3/arguicao-preparacao.md`.
+- [ ] Gravar vídeo com tela e voz, entre 5 e 8 minutos, e publicar como não listado.
+- [x] A tag remota `n3-entrega` foi criada anteriormente, mas aponta para um commit anterior ao HEAD atual. **Recriar/atualizar a tag somente depois de concluir todas as correções e enviar o commit final.**
+- [ ] Confirmar pelo histórico que existem pelo menos 15 commits atômicos em Conventional Commits distribuídos em quatro dias distintos.
+- [ ] Confirmar checks verdes no commit final. A execução associada ao HEAD observado durante esta revisão ainda estava em andamento.
 
 
 ## 12. Limitações conhecidas do módulo
