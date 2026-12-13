@@ -19,7 +19,7 @@ test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no l
       [banco.hashSenha('TesteN3!2026'), usuario.id]
     );
     const preparado = await banco.porEmail(emailTeste);
-    assert.match(preparado.senha_hash, /^\\$2[aby]\\$/);
+    assert.match(preparado.senha_hash, /^\$2[aby]\$/);
     assert.equal(banco.confereSenha('TesteN3!2026', preparado.senha_hash), true);
 
     const sal = crypto.randomBytes(16).toString('hex');
@@ -29,7 +29,7 @@ test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no l
     assert.equal(await banco.migrarHashSenhaLegada(usuario.id, 'TesteN3!2026', hashLegado), true);
 
     const atualizado = await banco.porEmail(emailTeste);
-    assert.match(atualizado.senha_hash, /^\\$2[aby]\\$/);
+    assert.match(atualizado.senha_hash, /^\$2[aby]\$/);
     assert.equal(banco.confereSenha('TesteN3!2026', atualizado.senha_hash), true);
     assert.equal(banco.confereSenha('senha-incorreta', atualizado.senha_hash), false);
 
