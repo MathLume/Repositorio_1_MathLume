@@ -17,11 +17,11 @@ Implementa o módulo N3 do MathLume sobre a EP validada `usuarios`, com perfis, 
   - Visitante: listar e visualizar.
   - Operador: listar, visualizar, criar e editar apenas o próprio registro.
   - Administrador: todas as ações.
-- Cadastro e atualização com validação; exclusão lógica revoga sessões e tokens; restauração preserva o histórico.
+- Cadastro e atualização com validação; senhas armazenadas com bcrypt (custo 12), com migração gradual de hashes legados; exclusão lógica revoga sessões e tokens; restauração preserva o histórico.
 - Auditoria transacional para criação, alteração, exclusão, restauração, login e redefinição de senha.
 - Consulta paginada, filtros por período/ator/ação e exportação CSV com mascaramento e proteção contra fórmulas.
 - Variante B: token aleatório de 32 bytes, persistência somente do hash SHA-256, expiração em 30 minutos, uso único e invalidação de sessões.
-- Migrations 001/002 com UP/DOWN, seed sintético, índices e consultas analíticas.
+- Migrations 001/002 com UP/DOWN, seed sintético com 20 usuários, índices e consultas analíticas.
 
 ## Decisões técnicas
 
@@ -43,7 +43,7 @@ Detalhes: `docs/n3/decisoes-tecnicas.md`.
 
 - O envio de e-mail de recuperação está simulado no ambiente acadêmico.
 - A coluna legada `papel` será removida após migração dos consumidores.
-- O seed é sintético e não deve ser executado em produção.
+- O seed é sintético, usa pgcrypto para gerar hashes bcrypt de teste e não deve ser executado em produção.
 
 ## Checklist de revisão
 
