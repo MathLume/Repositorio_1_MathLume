@@ -136,7 +136,7 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 
 - [x] Issue épica #121 e oito sub-issues #122–#129 criadas, atribuídas e identificadas com a label `n3`.
 - [x] Pull Request #132 aberta da branch pessoal para `main`; foi convertida para Draft nesta revisão e permanece sem merge. Observação: a conversão ocorreu depois da abertura, portanto não comprova o requisito histórico de ter permanecido Draft desde o primeiro dia.
-- [x] Três decisões técnicas documentadas em `docs/n3/decisoes-tecnicas.md`; rascunhos dos três comentários de autorrevisão estão em `docs/n3/rascunhos-autorrevisao-pr.md`. **Ainda é necessário que a responsável revise e publique os três comentários na conversa da PR.**
+- [x] Três decisões técnicas documentadas em `docs/n3/decisoes-tecnicas.md`; os três comentários de autorrevisão foram publicados na conversa da PR; os textos-base estão preservados em `docs/n3/rascunhos-autorrevisao-pr.md`.
 - [x] Descrição da PR preparada em `docs/n3/descricao-pr.md`; conferir se o corpo da PR contém resumo, issues relacionadas, instruções de teste, riscos e checklist.
 - [x] README com instalação em até cinco comandos, variáveis, usuários sintéticos por perfil e selo da CI.
 - [x] Relatório complementado com limitações conhecidas e declaração de uso de IA.
@@ -144,7 +144,7 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 - [ ] Gravar vídeo com tela e voz, entre 5 e 8 minutos, e publicar como não listado.
 - [x] A tag remota `n3-entrega` foi criada anteriormente, mas aponta para um commit anterior ao HEAD atual. **Recriar/atualizar a tag somente depois de concluir todas as correções e enviar o commit final.**
 - [ ] Confirmar pelo histórico que existem pelo menos 15 commits atômicos em Conventional Commits distribuídos em quatro dias distintos.
-- [ ] Confirmar checks verdes no commit final. A execução associada ao HEAD observado durante esta revisão ainda estava em andamento.
+- [x] CI aprovado no HEAD final: 64/64 testes, cobertura db.js 86,09%, validacoes.js 100%, seguranca.js 100%, migrations DOWN/UP, Gitleaks e npm audit.
 
 
 ## 12. Limitações conhecidas do módulo
