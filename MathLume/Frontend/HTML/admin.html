@@ -30,7 +30,7 @@
         <form id="formAdm" class="form-grid">
           <div><label for="aNome">Usuário</label><input id="aNome" type="text" minlength="3" maxlength="24" placeholder="nome.sobrenome" required></div>
           <div><label for="aEmail">E-mail</label><input id="aEmail" type="email" placeholder="adm@email.com" required></div>
-          <div><label for="aSenha">Senha</label><input id="aSenha" type="password" minlength="6" placeholder="mín. 6 caracteres" required></div>
+          <div><label for="aSenha">Senha</label><input id="aSenha" type="password" minlength="12" maxlength="100" autocomplete="new-password" placeholder="mín. 12 caracteres" required></div>
           <button class="btn" type="submit" onclick="somBotao()">Cadastrar ADM</button>
         </form>
         <div class="msg" id="msgAdm" hidden></div>

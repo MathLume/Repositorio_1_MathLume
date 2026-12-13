@@ -6,11 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "criar-admin": "node criar-admin.js",
-    "importar-json": "node importar-json.js"
+    "importar-json": "node importar-json.js",
+    "db:migrate": "node migrar.js",
+    "test": "node --test --test-concurrency=1",
+    "test:coverage": "node verificar-cobertura.js",
+    "db:seed": "node seed-n3.js"
   },
   "dependencies": {
     "nodemailer": "^10.5.0",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "bcryptjs": "^3.0.3"
   },
   "engines": {
     "node": ">=18"

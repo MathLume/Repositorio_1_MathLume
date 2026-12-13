@@ -15,6 +15,7 @@ const crypto = require('crypto');
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
 const PRECOS_LOJA = require('./precos-loja');
+const validacoes = require('./validacoes');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -46,7 +47,7 @@ class ErroHttp extends Error { constructor(status, msg) { super(msg); this.statu
 
 function ipDe(req) {
   if (TRUST_PROXY && req.headers['x-forwarded-for']) return String(req.headers['x-forwarded-for']).split(',')[0].trim();
-  return req.socket.remoteAddress || 'ip';
+  return req.socket.remoteAddress || null;
 }
 
 const limites = new Map();
@@ -95,22 +96,24 @@ async function exigeAdmin(req) {
   if (u.papel !== 'admin') throw new ErroHttp(403, 'Apenas administradores podem fazer isso.');
   return u;
 }
-
-/* ---------- validações ---------- */
-function validarNovoUsuario(b) {
-  const usuario = String(b.usuario || '').trim();
-  const email = String(b.email || '').trim().toLowerCase();
-  const senha = String(b.senha || '');
-  if (usuario.length < 3 || usuario.length > 24) throw new ErroHttp(400, 'O usuário deve ter de 3 a 24 caracteres.');
-  if (!/^[\p{L}\p{N}_.-]+$/u.test(usuario)) throw new ErroHttp(400, 'O usuário só pode ter letras, números, ponto, hífen e _ (sem espaços).');
-  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroHttp(400, 'E-mail inválido.');
-  if (senha.length < 6 || senha.length > 100) throw new ErroHttp(400, 'A senha deve ter pelo menos 6 caracteres.');
-  return { usuario, email, senha };
+async function exigePermissao(req, codigo) {
+  const u = await exigeLogin(req);
+  if (!(await banco.temPermissao(u.id, codigo))) {
+    throw new ErroHttp(403, 'Você não tem permissão para realizar esta operação.');
+  }
+  return u;
 }
 
-async function cadastrar(dados, papel) {
+/* ---------- validações ---------- */
+function validarNovoUsuario(b, permitirPerfil = false) {
+  try { return validacoes.validarNovoUsuario(b, permitirPerfil); }
+  catch (e) { throw new ErroHttp(400, e.message); }
+}
+
+async function cadastrar(dados, papel, atorId = null, ip = null) {
   try {
-    return await criarUsuario({ ...dados, papel });
+    const perfil = papel === 'admin' ? dados.perfil : 'visitante';
+    return await criarUsuario({ ...dados, papel: perfil, atorId, ip });
   } catch (e) {
     if (e instanceof banco.ErroUnico) {
       throw new ErroHttp(409, e.campo === 'email' ? 'Este e-mail já está cadastrado.' : 'Este nome de usuário já está em uso.');
@@ -119,7 +122,7 @@ async function cadastrar(dados, papel) {
   }
 }
 
-const publico = (u) => ({ id: u.id, usuario: u.usuario, email: u.email, papel: u.papel });
+const publico = (u) => ({ id: u.id, usuario: u.usuario, email: u.email, papel: u.papel, perfil_id: u.perfil_id });
 const int = (v) => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) : NaN);
 
 /* ---------- rotas da API ---------- */
@@ -130,7 +133,7 @@ rota('GET', '/api/saude', () => ({ ok: true }));
 
 rota('POST', '/api/cadastro', async (req) => {
   limitar('cad:' + ipDe(req), 15, 15 * 60000);
-  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario');
+  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario', null, ipDe(req));
   return { status: 201, corpo: { usuario: publico(user), token: await criarSessao(user.id) } };
 });
 
@@ -150,9 +153,61 @@ rota('POST', '/api/login', async (req) => {
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    await banco.gravarAuditoria({
+      atorId: u ? u.id : null, acao: 'login:falha', entidade: 'autenticacao',
+      entidadeId: u ? u.id : null, ip: ipDe(req),
+      dadosDepois: { motivo: 'credenciais_invalidas' }
+    });
+    throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  }
+  // Migra hashes legados para bcrypt após autenticação válida, sem interromper o login.
+  await banco.migrarHashSenhaLegada(u.id, String(b.senha || ''), u.senha_hash)
+    .catch((erro) => console.warn('Não foi possível atualizar hash legado:', erro.message));
+  await banco.gravarAuditoria({
+    atorId: u.id, acao: 'login:sucesso', entidade: 'autenticacao',
+    entidadeId: u.id, ip: ipDe(req), dadosDepois: { resultado: 'sucesso' }
+  });
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
+
+// Recuperação de senha para qualquer perfil; resposta genérica evita enumeração de contas.
+async function solicitarRecuperacao(req) {
+  limitar('recuperacao:' + ipDe(req), 5, 15 * 60000);
+  const email = String((await lerCorpo(req)).email || '').trim().toLowerCase();
+  if (email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const usuario = await banco.porEmail(email);
+    if (usuario) {
+      const token = await banco.criarTokenRecuperacao(usuario.id, ipDe(req));
+      // Simulação acadêmica: segredo disponível somente fora de produção.
+      if (process.env.NODE_ENV === 'production') {
+        console.info('[RECUPERACAO_SIMULADA] Solicitação processada.');
+      } else {
+        console.info('[RECUPERACAO_SIMULADA][DESENVOLVIMENTO] Token temporário para teste:', token);
+      }
+    }
+  }
+  return { mensagem: 'Se a conta existir, as instruções de recuperação serão disponibilizadas.' };
+}
+rota('POST', '/api/recuperacao', solicitarRecuperacao);
+rota('POST', '/api/admin/recuperacao', solicitarRecuperacao); // compatibilidade com a tela administrativa
+
+async function redefinirSenha(req) {
+  limitar('redefinir:' + ipDe(req), 5, 15 * 60000);
+  const b = await lerCorpo(req);
+  const token = String(b.token || '').trim();
+  const senha = String(b.senha || '');
+  if (!validacoes.validarTokenRecuperacao(token)) throw new ErroHttp(400, 'Token inválido ou expirado.');
+  if (!validacoes.validarSenha(senha)) throw new ErroHttp(400, 'A senha deve ter de 12 a 100 caracteres.');
+  try {
+    await banco.redefinirSenhaAdmin(token, senha, ipDe(req));
+    return { ok: true, mensagem: 'Senha alterada. Entre novamente com a nova senha.' };
+  } catch (e) {
+    throw new ErroHttp(400, 'Token inválido, expirado ou já utilizado.');
+  }
+}
+rota('POST', '/api/recuperacao/redefinir', redefinirSenha);
+rota('POST', '/api/admin/recuperacao/redefinir', redefinirSenha); // compatibilidade
 
 rota('POST', '/api/logout', async (req) => {
   const h = req.headers.authorization || '';
@@ -160,15 +215,38 @@ rota('POST', '/api/logout', async (req) => {
   return { ok: true };
 });
 
+rota('GET', '/api/usuarios', async (req) => {
+  await exigePermissao(req, 'usuarios:ler');
+  return { usuarios: await banco.listarUsuariosPublico() };
+});
+
+rota('GET', '/api/usuarios/:id', async (req, url, id) => {
+  await exigePermissao(req, 'usuarios:ler');
+  const usuario = await banco.usuarioPublicoPorId(id);
+  if (!usuario) throw new ErroHttp(404, 'Usuário não encontrado.');
+  return { usuario };
+});
+
+rota('POST', '/api/usuarios', async (req) => {
+  const operador = await exigePermissao(req, 'usuarios:criar');
+  const dados = validarNovoUsuario(await lerCorpo(req), false);
+  const usuario = await cadastrar(dados, 'usuario', operador.id, ipDe(req));
+  return { status: 201, corpo: { usuario: publico(usuario) } };
+});
+
 rota('GET', '/api/me', async (req) => ({ usuario: publico(await exigeLogin(req)) }));
 
 rota('PATCH', '/api/me', async (req) => {
-  const u = await exigeLogin(req);
-  const nome = String((await lerCorpo(req)).usuario || '').trim();
-  if (nome.length < 3 || nome.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(nome)) throw new ErroHttp(400, 'Usuário inválido (3 a 24 caracteres, sem espaços).');
-  try { return { usuario: publico(await banco.renomearUsuario(u.id, nome)) }; }
-  catch (e) {
-    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Este nome de usuário já está em uso.');
+  const u = await exigePermissao(req, 'usuarios:alterar_proprio');
+  let dados;
+  try {
+    const corpo = await lerCorpo(req);
+    dados = validacoes.validarAtualizacaoPropria({ usuario: corpo.usuario, email: corpo.email || u.email });
+  } catch (e) { throw new ErroHttp(400, e.message); }
+  try {
+    return { usuario: publico(await banco.atualizarMeuUsuario(u.id, dados, u.id, ipDe(req))) };
+  } catch (e) {
+    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Nome de usuário ou e-mail já está em uso.');
     throw e;
   }
 });
@@ -177,18 +255,14 @@ rota('POST', '/api/pontuacoes', async (req) => {
   const u = await exigeLogin(req);
   limitar('pont:' + u.id, 60, 60000);
   const b = await lerCorpo(req);
-  const pontos = int(b.pontos), nivel = int(b.nivel), combo = int(b.comboMax), acertos = int(b.acertos);
-  // opcionais (tela de Carreira): respostas erradas e duração da partida em segundos
-  const erros = b.erros == null ? null : int(b.erros);
-  const duracao = b.duracaoSeg == null ? null : int(b.duracaoSeg);
-  if (erros !== null && !(Number.isInteger(erros) && erros >= 0 && erros <= 100000)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  if (duracao !== null && !(Number.isInteger(duracao) && duracao >= 0 && duracao <= 86400)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  const modo = b.modo, dif = b.dificuldade;
-  if (![pontos, nivel, combo, acertos].every((n) => Number.isInteger(n) && n >= 0)) throw new ErroHttp(400, 'Dados da partida inválidos.');
-  if (!['finito', 'infinito'].includes(modo) || !['facil', 'medio', 'dificil'].includes(dif)) throw new ErroHttp(400, 'Modo ou dificuldade inválidos.');
-  // Cada acerto vale no máximo 60 pts (30 de combo × 2 do booster). Barra números absurdos.
-  if (pontos > acertos * 60 || pontos > 1000000 || nivel > 1000 || combo > acertos) throw new ErroHttp(400, 'Pontuação inconsistente.');
-  const r = await banco.adicionarPontuacao(u.id, { pontos, nivel: Math.max(1, nivel), combo_max: combo, acertos, modo, dificuldade: dif, venceu: !!b.venceu, erros, duracao_seg: duracao });
+  let dados;
+  try { dados = validacoes.validarPontuacao(b); }
+  catch (e) { throw new ErroHttp(400, e.message); }
+  const r = await banco.adicionarPontuacao(u.id, {
+    pontos: dados.pontos, nivel: dados.nivel, combo_max: dados.comboMax,
+    acertos: dados.acertos, modo: dados.modo, dificuldade: dados.dificuldade,
+    venceu: dados.venceu, erros: dados.erros, duracao_seg: dados.duracaoSeg
+  });
   return { status: 201, corpo: { ok: true, id: r.id, novoRecorde: pontos >= r.melhor && pontos > 0, melhor: r.melhor } };
 });
 
@@ -238,13 +312,13 @@ rota('POST', '/api/loja/comprar', async (req) => {
 
 /* ----- administração ----- */
 rota('GET', '/api/admin/usuarios', async (req) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'perfis:gerenciar');
   return { usuarios: await banco.listarUsuariosAdmin() };
 });
 
 // Adiciona (quantidade > 0) ou retira (quantidade < 0) Lumes de um usuário.
 rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   const qtd = Number((await lerCorpo(req)).quantidade);
   if (!Number.isInteger(qtd) || qtd === 0 || Math.abs(qtd) > 1000000) throw new ErroHttp(400, 'Informe uma quantidade inteira diferente de zero (até 1.000.000).');
   const lumes = await banco.ajustarLumes(id, qtd);
@@ -253,26 +327,139 @@ rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {
-  await exigeAdmin(req);
-  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'admin');
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
+  const user = await cadastrar(validarNovoUsuario(await lerCorpo(req), true), 'admin', adm.id, ipDe(req));
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
+rota('PATCH', '/api/admin/usuarios/:id', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
+  let dados;
+  try { dados = validacoes.validarAtualizacaoUsuario(await lerCorpo(req)); }
+  catch (e) { throw new ErroHttp(400, e.message); }
+  if (id === adm.id && dados.perfil !== 'administrador') {
+    throw new ErroHttp(400, 'Você não pode remover seu próprio perfil de administrador.');
+  }
+  try {
+    const usuario = await banco.atualizarUsuarioAdmin(id, dados, adm.id, ipDe(req));
+    if (!usuario) throw new ErroHttp(404, 'Usuário não encontrado.');
+    return { usuario: publico(usuario) };
+  } catch (e) {
+    if (e instanceof ErroHttp) throw e;
+    if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Nome de usuário ou e-mail já está em uso.');
+    throw new ErroHttp(400, e.message);
+  }
+});
+
 rota('DELETE', '/api/admin/usuarios/:id', async (req, url, id) => {
-  const adm = await exigeAdmin(req);
+  const adm = await exigePermissao(req, 'usuarios:excluir');
   if (id === adm.id) throw new ErroHttp(400, 'Você não pode excluir a sua própria conta.');
-  if (!(await banco.excluirUsuario(id))) throw new ErroHttp(404, 'Usuário não encontrado.');
+  if (!(await banco.excluirUsuario(id, adm.id, ipDe(req)))) throw new ErroHttp(404, 'Usuário não encontrado.');
   return { ok: true };
 });
 
+rota('POST', '/api/admin/usuarios/:id/restaurar', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'usuarios:restaurar');
+  if (!(await banco.restaurarUsuario(id, adm.id, ipDe(req)))) throw new ErroHttp(404, 'Usuário excluído não encontrado.');
+  return { ok: true };
+});
+
+rota('GET', '/api/admin/perfis', async (req) => {
+  await exigePermissao(req, 'perfis:gerenciar');
+  return { perfis: await banco.listarPerfisPermissoes() };
+});
+
+rota('PUT', '/api/admin/perfis/:id/permissoes', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'perfis:gerenciar');
+  const perfilId = Number(id);
+  if (!Number.isInteger(perfilId) || perfilId <= 0) throw new ErroHttp(400, 'Identificador de perfil inválido.');
+  const permissoes = (await lerCorpo(req)).permissoes;
+  if (!Array.isArray(permissoes) || permissoes.length > 30 ||
+      permissoes.some((p) => typeof p !== 'string') ||
+      new Set(permissoes).size !== permissoes.length) {
+    throw new ErroHttp(400, 'Informe uma lista válida de permissões sem duplicidades.');
+  }
+  try {
+    const ok = await banco.definirPermissoesPerfil(perfilId, permissoes, adm.id, ipDe(req));
+    if (!ok) throw new ErroHttp(404, 'Perfil não encontrado.');
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ErroHttp) throw e;
+    throw new ErroHttp(400, e.message);
+  }
+});
+
+rota('GET', '/api/admin/auditoria', async (req, url) => {
+  await exigePermissao(req, 'auditoria:ler');
+  return banco.listarAuditoria({
+    inicio: url.searchParams.get('inicio'),
+    fim: url.searchParams.get('fim'),
+    atorId: url.searchParams.get('usuario'),
+    acao: url.searchParams.get('acao'),
+    pagina: url.searchParams.get('pagina'),
+    limite: url.searchParams.get('limite')
+  });
+});
+
+rota('GET', '/api/admin/auditoria/exportar', async (req, url) => {
+  await exigePermissao(req, 'auditoria:exportar');
+  const resultado = await banco.listarAuditoria({
+    inicio: url.searchParams.get('inicio'),
+    fim: url.searchParams.get('fim'),
+    atorId: url.searchParams.get('usuario'),
+    acao: url.searchParams.get('acao'),
+    pagina: 1,
+    limite: 10000,
+    exportar: true
+  });
+  const colunas = ['id', 'ocorrido_em', 'ator', 'perfil', 'acao', 'entidade', 'entidade_id', 'ip', 'dados_antes', 'dados_depois'];
+  const mascararEmail = (email) => {
+    const partes = String(email).split('@');
+    if (partes.length !== 2) return '[mascarado]';
+    return partes[0].slice(0, 1) + '***@' + partes[1];
+  };
+  const mascararDados = (valor) => {
+    if (Array.isArray(valor)) return valor.map(mascararDados);
+    if (!valor || typeof valor !== 'object') return valor;
+    return Object.fromEntries(Object.entries(valor).map(([chave, dado]) => [
+      chave,
+      /senha|token|secret|authorization|password/i.test(chave)
+        ? '[redigido]'
+        : /email/i.test(chave) && typeof dado === 'string'
+          ? mascararEmail(dado)
+          : mascararDados(dado)
+    ]));
+  };
+  const mascararIp = (ip) => {
+    if (!ip) return '';
+    const texto = String(ip);
+    if (texto.includes('.')) return texto.split('.').slice(0, 3).join('.') + '.***';
+    return texto.split(':').slice(0, 3).join(':') + ':***';
+  };
+  const celula = (v) => {
+    const bruto = String(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v);
+    const seguro = /^[\s]*[=+@-]/.test(bruto) ? "'" + bruto : bruto;
+    return '"' + seguro.replace(/"/g, '""') + '"';
+  };
+  const csv = [
+    colunas.join(';'),
+    ...resultado.itens.map((item) => colunas.map((k) => {
+      if (k === 'ip') return celula(mascararIp(item.ip));
+      if (k === 'dados_antes' || k === 'dados_depois') return celula(mascararDados(item[k]));
+      return celula(item[k]);
+    }).join(';'))
+  ].join('\n');
+  return { csv };
+});
+
 rota('DELETE', '/api/admin/usuarios/:id/pontuacoes', async (req, url, id) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   await banco.zerarPontuacoesUsuario(id);
   return { ok: true };
 });
 
 rota('DELETE', '/api/admin/pontuacoes', async (req) => {
-  await exigeAdmin(req);
+  await exigePermissao(req, 'pontuacoes:gerenciar');
   await banco.zerarTodasPontuacoes();
   return { ok: true };
 });
@@ -286,6 +473,14 @@ async function tratarApi(req, res, url) {
       const m = r.re.exec(url.pathname);
       if (m && r.metodo === req.method) {
         const saida = await r.fn(req, url, ...m.slice(1));
+        if (saida && typeof saida.csv === 'string') {
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="mathlume-auditoria.csv"',
+            'Cache-Control': 'no-store'
+          });
+          return res.end(saida.csv);
+        }
         return saida && saida.corpo ? responder(res, saida.status || 200, saida.corpo) : responder(res, 200, saida);
       }
     }

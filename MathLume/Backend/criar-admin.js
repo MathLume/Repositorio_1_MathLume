@@ -13,7 +13,7 @@ const banco = require('./db');
     process.exitCode = 1; return;
   }
   const email = emailBruto.trim().toLowerCase();
-  if (senha.length < 6) { console.log('❌ A senha precisa ter pelo menos 6 caracteres.'); process.exitCode = 1; return; }
+  if (senha.length < 12 || senha.length > 100) { console.log('❌ A senha precisa ter de 12 a 100 caracteres.'); process.exitCode = 1; return; }
 
   await banco.iniciar();
   const existente = await banco.porEmail(email);
