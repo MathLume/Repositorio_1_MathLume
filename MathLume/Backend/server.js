@@ -15,6 +15,7 @@ const crypto = require('crypto');
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
 const { pode } = require('./permissoes');
+const { avaliarBloqueio } = require('./bloqueio-login');
 const PRECOS_LOJA = require('./precos-loja');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
@@ -57,7 +58,15 @@ function limitar(chave, max, janelaMs) {
   if (++l.n > max) throw new ErroHttp(429, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
 }
 setInterval(() => { const a = Date.now(); limites.forEach((v, k) => { if (v.fim < a) limites.delete(k); }); }, 600000).unref();
-
+const falhasLogin = new Map();
+function conferirBloqueio(email) {
+  const avaliacao = avaliarBloqueio(falhasLogin.get(email) || [], Date.now());
+  if (avaliacao.bloqueado) {
+    const minutos = Math.ceil((avaliacao.desbloqueiaEm - Date.now()) / 60000);
+    throw new ErroHttp(429, 'Conta bloqueada temporariamente. Tente novamente em ' + minutos + ' minuto(s).');
+  }
+  return avaliacao;
+}
 function responder(res, status, obj) {
   const corpo = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -157,8 +166,16 @@ rota('POST', '/api/login', async (req) => {
   limitar('login:' + ipDe(req), 15, 15 * 60000);
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
+  conferirBloqueio(email);
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    const falhas = falhasLogin.get(email) || [];
+    falhas.push(Date.now());
+    falhasLogin.set(email, falhas);
+    conferirBloqueio(email);
+    throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  }
+  falhasLogin.delete(email);
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
