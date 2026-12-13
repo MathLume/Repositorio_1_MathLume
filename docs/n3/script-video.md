@@ -6,7 +6,7 @@
 
 ## Antes de gravar (não entra no tempo)
 
-1. Use somente um banco local/de teste com o seed sintético. Não use produção/Neon de produção.
+1. Use somente um banco local/de teste e carregue a massa com `npm run db:seed --prefix MathLume/Backend`. Não use produção/Neon de produção.
 2. Abra o MathLume backend, um cliente HTTP (Thunder Client/Postman/Insomnia), o GitHub Actions e o relatório.
 3. Deixe prontos os três usuários do seed:
    - Administrador: `n3_teste_1@example.test`
