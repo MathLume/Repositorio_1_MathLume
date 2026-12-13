@@ -12,24 +12,37 @@ const emailTeste = 'n3_teste_1@example.test';
 
 test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no login', { skip: !temBanco }, async () => {
   const usuario = await banco.porEmail(emailTeste);
-  assert.match(usuario.senha_hash, /^\$2[aby]\$/);
-  assert.equal(banco.confereSenha('TesteN3!2026', usuario.senha_hash), true);
+  const hashOriginal = usuario.senha_hash;
+  try {
+    await banco.pool.query(
+      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2',
+      [banco.hashSenha('TesteN3!2026'), usuario.id]
+    );
+    const preparado = await banco.porEmail(emailTeste);
+    assert.match(preparado.senha_hash, /^\\$2[aby]\\$/);
+    assert.equal(banco.confereSenha('TesteN3!2026', preparado.senha_hash), true);
 
-  const sal = crypto.randomBytes(16).toString('hex');
-  const hashLegado = sal + ':' + crypto.scryptSync('TesteN3!2026', sal, 64).toString('hex');
-  await banco.pool.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [hashLegado, usuario.id]);
-  assert.equal(banco.confereSenha('TesteN3!2026', hashLegado), true);
-  assert.equal(await banco.migrarHashSenhaLegada(usuario.id, 'TesteN3!2026', hashLegado), true);
+    const sal = crypto.randomBytes(16).toString('hex');
+    const hashLegado = sal + ':' + crypto.scryptSync('TesteN3!2026', sal, 64).toString('hex');
+    await banco.pool.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [hashLegado, usuario.id]);
+    assert.equal(banco.confereSenha('TesteN3!2026', hashLegado), true);
+    assert.equal(await banco.migrarHashSenhaLegada(usuario.id, 'TesteN3!2026', hashLegado), true);
 
-  const atualizado = await banco.porEmail(emailTeste);
-  assert.match(atualizado.senha_hash, /^\$2[aby]\$/);
-  assert.equal(banco.confereSenha('TesteN3!2026', atualizado.senha_hash), true);
-  assert.equal(banco.confereSenha('senha-incorreta', atualizado.senha_hash), false);
+    const atualizado = await banco.porEmail(emailTeste);
+    assert.match(atualizado.senha_hash, /^\\$2[aby]\\$/);
+    assert.equal(banco.confereSenha('TesteN3!2026', atualizado.senha_hash), true);
+    assert.equal(banco.confereSenha('senha-incorreta', atualizado.senha_hash), false);
 
-  const senhaLonga = 'A'.repeat(80);
-  const hashLonga = banco.hashSenha(senhaLonga);
-  assert.equal(banco.confereSenha(senhaLonga, hashLonga), true);
-  assert.equal(banco.confereSenha('A'.repeat(72) + 'B'.repeat(8), hashLonga), false);
+    const senhaLonga = 'A'.repeat(80);
+    const hashLonga = banco.hashSenha(senhaLonga);
+    assert.equal(banco.confereSenha(senhaLonga, hashLonga), true);
+    assert.equal(banco.confereSenha('A'.repeat(72) + 'B'.repeat(8), hashLonga), false);
+  } finally {
+    await banco.pool.query(
+      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2',
+      [hashOriginal, usuario.id]
+    );
+  }
 });
 
 test('integração: seed possui pelo menos vinte usuários da EP', { skip: !temBanco }, async () => {
