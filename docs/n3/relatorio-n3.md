@@ -52,8 +52,8 @@ Os perfis utilizados no módulo serão `admin`, `usuario` e `visitante`, corresp
 
 As duas correções escolhidas para esta etapa são:
 
-- [ ] Restringir o CORS para as origens permitidas do MathLume e do ambiente local de desenvolvimento. Commit: [preencher com o hash depois do commit].
-- [ ] Não exibir a senha gerada do administrador inicial no log do servidor. Commit: [preencher com o hash depois do commit].
+- [x] Restringir o CORS para as origens permitidas do MathLume e do ambiente local de desenvolvimento. Commit: [7ef835c](https://github.com/MathLume/Repositorio_1_MathLume/commit/7ef835c24f0ad5c7d9eb9f7d508d2d898ac217fd).
+- [x] Não exibir a senha gerada do administrador inicial no log do servidor. Commit: [fb071c7](https://github.com/MathLume/Repositorio_1_MathLume/commit/fb071c75f9e6924ce8f0b1c4b14eef1ec3f0b623).
 
 ### A.5 Riscos do módulo
 
