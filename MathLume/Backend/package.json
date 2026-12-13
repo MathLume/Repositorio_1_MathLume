@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "nodemailer": "^10.5.0",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "bcryptjs": "^3.0.3"
   },
   "engines": {
     "node": ">=18"
