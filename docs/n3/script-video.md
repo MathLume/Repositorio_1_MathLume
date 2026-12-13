@@ -142,5 +142,5 @@
 
 ## Observações importantes para não perder ponto
 
-1. Senhas novas e redefinidas usam bcrypt com custo 12. Hashes scrypt antigos são migrados após login válido.
+1. Senhas novas e redefinidas usam bcrypt com custo 12 sobre pré-hash SHA-256. Hashes scrypt antigos são migrados após login válido.
 3. O roteiro não substitui a demonstração real: se uma chamada, login ou check falhar, corrija o ambiente e grave novamente.
