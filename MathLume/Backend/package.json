@@ -9,7 +9,8 @@
     "importar-json": "node importar-json.js",
     "db:migrate": "node migrar.js",
     "test": "node --test --test-concurrency=1",
-    "test:coverage": "node verificar-cobertura.js"
+    "test:coverage": "node verificar-cobertura.js",
+    "db:seed": "node seed-n3.js"
   },
   "dependencies": {
     "nodemailer": "^10.5.0",
