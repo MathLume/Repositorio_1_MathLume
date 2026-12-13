@@ -11,7 +11,7 @@
 A entidade `usuarios` representa as contas cadastradas no MathLume.  
 Cada conta possui identificador, nome de usuário, e-mail e hash de senha.  
 O cadastro valida os dados recebidos no servidor.  
-O login consulta a conta pelo e-mail e confere a senha usando bcrypt com custo 12; hashes legados scrypt são migrados após autenticação válida.  
+O login consulta a conta pelo e-mail e confere a senha usando bcrypt com custo 12 sobre pré-hash SHA-256; hashes legados scrypt são migrados após autenticação válida.  
 O campo `papel` identifica o nível de acesso atual da conta.  
 As sessões são representadas por tokens cujo hash é armazenado no banco.  
 A conta também mantém saldo de Lumes e data de criação.
