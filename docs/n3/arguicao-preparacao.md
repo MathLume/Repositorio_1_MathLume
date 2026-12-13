@@ -50,7 +50,7 @@ UP aplica uma mudança no schema; DOWN desfaz essa mudança. A reversão deve se
 
 ## Pontos do projeto que precisam de atenção antes da arguição
 
-- O enunciado cita bcrypt ou Argon2 para senha, enquanto o código atual usa `crypto.scrypt`. Não diga que atende literalmente ao RF1 sem corrigir ou obter orientação do professor.
+- As senhas novas e redefinidas usam bcrypt com custo 12. Hashes legados scrypt são aceitos somente para compatibilidade e migrados para bcrypt após login válido.
 - A EP definida é usuários. O seed atual tem 10 usuários, mas o PDF exige 20 registros da EP. Pontuações não contam como usuários.
 - A matriz do operador e visitante deve ser demonstrada com chamadas reais, não apenas com a tabela no README.
 - O PDF exige três comentários de autorrevisão na própria PR, cada um com decisão, alternativa descartada e justificativa.
