@@ -25,6 +25,11 @@ test('integração: senhas novas usam bcrypt e hashes scrypt antigos migram no l
   assert.match(atualizado.senha_hash, /^\$2[aby]\$/);
   assert.equal(banco.confereSenha('TesteN3!2026', atualizado.senha_hash), true);
   assert.equal(banco.confereSenha('senha-incorreta', atualizado.senha_hash), false);
+
+  const senhaLonga = 'A'.repeat(80);
+  const hashLonga = banco.hashSenha(senhaLonga);
+  assert.equal(banco.confereSenha(senhaLonga, hashLonga), true);
+  assert.equal(banco.confereSenha('A'.repeat(72) + 'B'.repeat(8), hashLonga), false);
 });
 
 test('integração: seed possui pelo menos vinte usuários da EP', { skip: !temBanco }, async () => {
