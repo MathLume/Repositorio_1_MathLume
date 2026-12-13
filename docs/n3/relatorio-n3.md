@@ -11,7 +11,7 @@
 A entidade `usuarios` representa as contas cadastradas no MathLume.  
 Cada conta possui identificador, nome de usuário, e-mail e hash de senha.  
 O cadastro valida os dados recebidos no servidor.  
-O login consulta a conta pelo e-mail e confere a senha usando scrypt.  
+O login consulta a conta pelo e-mail e confere a senha usando bcrypt com custo 12; hashes legados scrypt são migrados após autenticação válida.  
 O campo `papel` identifica o nível de acesso atual da conta.  
 As sessões são representadas por tokens cujo hash é armazenado no banco.  
 A conta também mantém saldo de Lumes e data de criação.
@@ -93,8 +93,8 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 - Migrations UP/DOWN: `001_n3_up.sql`/ `001_n3_down.sql` (estrutura) e `002_n3_matrix_up.sql`/ `002_n3_matrix_down.sql` (matriz oficial), em `MathLume/Backend/db/migrations/`.
 - A migration cria perfis, permissões, relação N:N, referência de perfil no usuário, exclusão lógica e auditoria.
 - Restrições: PKs, FKs, UNIQUE, NOT NULL e CHECK para nomes de perfil, códigos de permissão, ação/entidade e objetos JSONB.
-- A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade; o desvio está explicado no DER.
-- Seed: 3 perfis, 10 usuários sintéticos, 20 pontuações e 30 eventos iniciais de auditoria, mais 10.000 eventos de benchmark.
+- A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade; o desvio está explicado no DER. Senhas novas e redefinidas usam bcrypt com custo 12; hashes scrypt existentes são aceitos temporariamente e migrados para bcrypt após login válido.
+- Seed: 3 perfis, 20 usuários sintéticos da EP, 20 pontuações e 30 eventos iniciais de auditoria, mais 10.000 eventos de benchmark.
 - Índices de auditoria: período, ator, ação, entidade e índice composto ator/ação/período.
 - Consultas analíticas: `db/consultas.sql`; comparação EXPLAIN antes/depois: `db/benchmark.sql`.
 - Plano observado em CI com 10 mil eventos: antes, Seq Scan com 1,680 ms; depois, Index Scan usando `auditoria_ator_acao_periodo_idx`, com 0,035 ms. A consulta pela API mediu entre 1,90 e 2,79 ms, abaixo do limite de 500 ms.
