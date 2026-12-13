@@ -36,3 +36,29 @@ flowchart LR
 ```
 
 Os perfis utilizados no módulo serão `admin`, `usuario` e `visitante`, correspondentes aos perfis de administrador, operador e visitante previstos no enunciado.
+### A.3 Dívida técnica
+
+| Problema | Evidência | Severidade | Esforço estimado |
+|---|---|---|---|
+| As senhas utilizam `scrypt`, enquanto o enunciado exige bcrypt ou Argon2. | [`db.js`, linhas 49 a 61](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/db.js#L49-L61) | Alta | 2 horas |
+| O login possui limite de tentativas por IP em memória, mas não possui bloqueio temporário por conta, registro de falhas na auditoria nem desbloqueio pelo `admin`. | [`server.js`, linhas 52 a 59](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/server.js#L52-L59) e [`server.js`, linhas 148 a 155](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/server.js#L148-L155) | Alta | 3 horas |
+| O CORS permite requisições de qualquer origem com `Access-Control-Allow-Origin: *`. | [`server.js`, linha 281](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/server.js#L281) | Média | 1 hora |
+| O token de sessão fica armazenado no `localStorage` do navegador, podendo ser lido por um script malicioso executado na página. | [`mathlume-api.js`, linhas 1 a 5](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Frontend/JS/mathlume-api.js#L1-L5) e [`mathlume-api.js`, linhas 19 a 28](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Frontend/JS/mathlume-api.js#L19-L28) | Alta | 3 horas |
+| A exclusão de usuários e pontuações é física. Como `pontuacoes.usuario_id` utiliza `ON DELETE CASCADE`, excluir um usuário também apaga suas partidas e seu histórico. | [`schema.sql`, linhas 26 a 28](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/schema.sql#L26-L28) e [`db.js`, linhas 102 a 105](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/db.js#L102-L105) | Alta | 3 horas |
+| O sistema possui somente os papéis `usuario` e `admin`, gravados diretamente em `usuarios.papel`. Ainda não existem o perfil `visitante`, tabelas de perfis e permissões nem trilha de auditoria. | [`schema.sql`, linhas 8 a 15](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/schema.sql#L8-L15) | Alta | 4 horas |
+| Quando um administrador inicial é criado com senha gerada automaticamente, a senha é exibida no log do servidor. | [`server.js`, linhas 25 a 37](https://github.com/MathLume/Repositorio_1_MathLume/blob/54560c934e24cdf6074c45ce1f5a35573cb1b528/MathLume/Backend/server.js#L25-L37) | Média | 1 hora |
+
+### A.4 Correções
+
+As duas correções escolhidas para esta etapa são:
+
+- [ ] Restringir o CORS para as origens permitidas do MathLume e do ambiente local de desenvolvimento. Commit: [preencher com o hash depois do commit].
+- [ ] Não exibir a senha gerada do administrador inicial no log do servidor. Commit: [preencher com o hash depois do commit].
+
+### A.5 Riscos do módulo
+
+1. **Usuários existentes sem perfil definido:** contas antigas podem ficar sem acesso ou receber permissões incorretas durante a migração. Como mitigação, os usuários atuais serão associados a um perfil padrão compatível com seu papel atual, e as contas administrativas existentes serão mantidas como `admin`.
+
+2. **Perda ou inconsistência de dados durante a migração:** alterações nas tabelas de usuários e pontuações podem afetar partidas e sessões existentes. Como mitigação, as mudanças serão feitas por migrations versionadas, com script de reversão, e a alteração da EP será gravada na mesma transação que o registro de auditoria.
+
+3. **Queda de desempenho por causa da auditoria:** registrar todas as ações pode aumentar o tempo das consultas, principalmente na consulta filtrada da trilha. Como mitigação, serão criados índices para período, usuário e tipo de ação, e o desempenho será medido com uma carga de 10 mil registros.
