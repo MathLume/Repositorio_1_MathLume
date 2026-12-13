@@ -50,7 +50,7 @@ UP aplica uma mudança no schema; DOWN desfaz essa mudança. A reversão deve se
 
 ## Pontos do projeto que precisam de atenção antes da arguição
 
-- As senhas novas e redefinidas usam bcrypt com custo 12. Hashes legados scrypt são aceitos somente para compatibilidade e migrados para bcrypt após login válido.
+- As senhas novas e redefinidas usam bcrypt com custo 12 sobre pré-hash SHA-256. Hashes legados scrypt são aceitos somente para compatibilidade e migrados para bcrypt após login válido.
 - A EP definida é usuários. O comando `npm run db:seed --prefix MathLume/Backend` cria 20 usuários sintéticos, além de pontuações e eventos de auditoria.
 - A matriz do operador e visitante deve ser demonstrada com chamadas reais, não apenas com a tabela no README.
 - O PDF exige três comentários de autorrevisão na própria PR, cada um com decisão, alternativa descartada e justificativa.
