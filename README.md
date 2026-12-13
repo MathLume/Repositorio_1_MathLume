@@ -84,7 +84,7 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 
 - O envio de e-mail da recuperação está simulado para o ambiente acadêmico. O token não é registrado em logs de produção.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
-- O seed gera 20 usuários sintéticos da EP `usuarios` e usa `pgcrypto` para gerar hashes bcrypt de teste.
+- O comando `npm run db:seed --prefix MathLume/Backend` gera 20 usuários sintéticos da EP `usuarios` e armazena hashes bcryptjs com custo 12.
 - Novas senhas e redefinições usam bcrypt com custo 12; hashes scrypt legados são migrados após autenticação válida.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
 - A migration deve ser aplicada primeiro em uma branch de testes/backup do Neon; não executar DOWN em produção.
