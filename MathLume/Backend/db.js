@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const { Pool } = require('pg');
 const { gerarTokenRecuperacao, hashToken } = require('./seguranca');
 
@@ -102,18 +103,53 @@ async function iniciar() {
 }
 const fechar = () => pool.end();
 
-/* ---------- senhas (scrypt + sal, nativo do Node) ---------- */
+/* ---------- senhas (bcrypt; compatibilidade temporária com scrypt legado) ---------- */
 function hashSenha(senha) {
-  const sal = crypto.randomBytes(16).toString('hex');
-  const h = crypto.scryptSync(senha, sal, 64).toString('hex');
-  return sal + ':' + h;
+  return bcrypt.hashSync(String(senha), 12);
 }
 function confereSenha(senha, guardado) {
-  const [sal, h] = String(guardado).split(':');
+  const hash = String(guardado || '');
+  if (/^\\$2[aby]\\$/.test(hash)) {
+    try { return bcrypt.compareSync(String(senha), hash); }
+    catch (_) { return false; }
+  }
+  // Contas antigas continuam autenticando; o hash é migrado para bcrypt no login.
+  const [sal, h] = hash.split(':');
   if (!sal || !h) return false;
-  const calc = crypto.scryptSync(senha, sal, 64);
-  const orig = Buffer.from(h, 'hex');
-  return orig.length === calc.length && crypto.timingSafeEqual(orig, calc);
+  try {
+    const calc = crypto.scryptSync(String(senha), sal, 64);
+    const orig = Buffer.from(h, 'hex');
+    return orig.length === calc.length && crypto.timingSafeEqual(orig, calc);
+  } catch (_) { return false; }
+}
+
+async function migrarHashSenhaLegada(usuarioId, senha, hashAtual) {
+  if (/^\\$2[aby]\\$/.test(String(hashAtual || ''))) return false;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const atualizado = await client.query(
+      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2 AND senha_hash = $3 RETURNING id',
+      [hashSenha(senha), usuarioId, hashAtual]
+    );
+    if (!atualizado.rowCount) {
+      await client.query('COMMIT');
+      return false;
+    }
+    await gravarAuditoria({
+      atorId: usuarioId,
+      acao: 'senha:hash_migrado',
+      entidade: 'usuarios',
+      entidadeId: usuarioId,
+      dadosAntes: { algoritmo: 'scrypt' },
+      dadosDepois: { algoritmo: 'bcrypt', custo: 12 }
+    }, client);
+    await client.query('COMMIT');
+    return true;
+  } catch (erro) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw erro;
+  } finally { client.release(); }
 }
 
 /* ---------- usuários ---------- */
@@ -689,6 +725,7 @@ module.exports = {
   pool,
   hashSenha,
   confereSenha,
+  migrarHashSenhaLegada,
   ErroUnico,
   porEmail,
   porUsuario,
