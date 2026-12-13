@@ -162,7 +162,8 @@ rota('POST', '/api/login', async (req) => {
     throw new ErroHttp(401, 'E-mail ou senha incorretos.');
   }
   // Migra hashes legados para bcrypt após autenticação válida, sem interromper o login.
-  await banco.migrarHashSenhaLegada(u.id, String(b.senha || ''), u.senha_hash);
+  await banco.migrarHashSenhaLegada(u.id, String(b.senha || ''), u.senha_hash)
+    .catch((erro) => console.warn('Não foi possível atualizar hash legado:', erro.message));
   await banco.gravarAuditoria({
     atorId: u.id, acao: 'login:sucesso', entidade: 'autenticacao',
     entidadeId: u.id, ip: ipDe(req), dadosDepois: { resultado: 'sucesso' }
