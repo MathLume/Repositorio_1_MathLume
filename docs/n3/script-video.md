@@ -12,7 +12,7 @@
    - Administrador: `n3_teste_1@example.test`
    - Operador: `n3_teste_2@example.test`
    - Visitante: `n3_teste_5@example.test`
-   - A senha de demonstração está comentada no próprio `MathLume/Backend/db/seed.sql`; use-a somente no ambiente descartável. Não a mostre na gravação. O seed agora cria 20 usuários da EP.
+   - A senha sintética usada pelo seed é `TesteN3!2026`; use-a somente no ambiente descartável e não a mostre na gravação. O comando `npm run db:seed --prefix MathLume/Backend` cria 20 usuários da EP com hashes bcryptjs.
 4. Confirme a URL local da API (ex.: `http://localhost:3000`) e não deixe tokens Bearer visíveis no vídeo.
 5. Se alguma etapa não estiver funcional no ambiente de teste, pare e corrija antes de gravar. Não substitua demonstração por afirmação verbal.
 
@@ -142,6 +142,5 @@
 
 ## Observações importantes para não perder ponto
 
-1. O PDF pede pelo menos 20 registros da EP. Neste repositório, a EP foi definida como `usuarios`, mas o seed atual tem 10 usuários e 20 pontuações. As pontuações não substituem usuários. Corrija a massa de teste antes de afirmar atendimento integral.
-2. O PDF pede bcrypt ou Argon2 no RF1. O código atual utiliza `crypto.bcrypt`. Isso precisa ser corrigido ou esclarecido formalmente com o professor antes de declarar o RF1 plenamente conforme.
+1. Senhas novas e redefinidas usam bcrypt com custo 12. Hashes scrypt antigos são migrados após login válido.
 3. O roteiro não substitui a demonstração real: se uma chamada, login ou check falhar, corrija o ambiente e grave novamente.
