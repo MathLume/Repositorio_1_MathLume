@@ -60,7 +60,7 @@ O seed é exclusivamente sintético e deve ser executado somente em ambiente de 
 Para carregar a massa de teste após aplicar as migrations, execute (somente em banco descartável):
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f MathLume/Backend/db/seed.sql
+npm run db:seed --prefix MathLume/Backend
 ```
 
 Usuários sintéticos para validação de perfis:
@@ -68,7 +68,7 @@ Usuários sintéticos para validação de perfis:
 - Operador: `n3_teste_2@example.test`
 - Visitante: `n3_teste_5@example.test`
 
-Senha sintética dos usuários de teste: `TesteN3!2026`. O seed usa `pgcrypto` para gerar hashes bcrypt; nunca reutilize essas credenciais em produção. A matriz oficial é: visitante pode listar/visualizar; operador pode listar/visualizar, criar e editar apenas o próprio registro; administrador pode executar todas as ações. A API verifica essas permissões no backend.
+Senha sintética dos usuários de teste: `TesteN3!2026`. O comando de seed gera hashes bcryptjs com custo 12; nunca reutilize essas credenciais em produção. A matriz oficial é: visitante pode listar/visualizar; operador pode listar/visualizar, criar e editar apenas o próprio registro; administrador pode executar todas as ações. A API verifica essas permissões no backend.
 
 ## Testes e qualidade
 
