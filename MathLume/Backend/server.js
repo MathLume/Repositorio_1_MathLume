@@ -14,6 +14,7 @@ const crypto = require('crypto');
 
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
+const { pode } = require('./permissoes');
 const PRECOS_LOJA = require('./precos-loja');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
@@ -92,6 +93,14 @@ async function exigeLogin(req) {
 async function exigeAdmin(req) {
   const u = await exigeLogin(req);
   if (u.papel !== 'admin') throw new ErroHttp(403, 'Apenas administradores podem fazer isso.');
+  return u;
+}
+async function exigePermissao(req, codigo) {
+  const u = await exigeLogin(req);
+  const perfil = u.papel === 'admin' ? 'admin' : 'usuario';
+  if (!pode(perfil, codigo)) {
+    throw new ErroHttp(403, 'Seu perfil nao tem permissao para isso.');
+  }
   return u;
 }
 
@@ -173,7 +182,7 @@ rota('PATCH', '/api/me', async (req) => {
 });
 
 rota('POST', '/api/pontuacoes', async (req) => {
-  const u = await exigeLogin(req);
+const u = await exigePermissao(req, 'criar_pontuacao');
   limitar('pont:' + u.id, 60, 60000);
   const b = await lerCorpo(req);
   const pontos = int(b.pontos), nivel = int(b.nivel), combo = int(b.comboMax), acertos = int(b.acertos);
