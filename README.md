@@ -12,7 +12,7 @@ Módulo N3 de Perfis, Permissões e Trilha de Auditoria, desenvolvido sobre o ba
 - Trilha de auditoria com ator, ação, entidade, data UTC, IP e valores anteriores/posteriores.
 - Consulta paginada e exportação CSV com mascaramento de dados pessoais.
 - Variante B: recuperação por token criptograficamente aleatório, validade de 30 minutos, hash no banco e uso único.
-- Migrations versionadas UP/DOWN e seed sintético para testes.
+- Migrations versionadas UP/DOWN e seed sintético para testes. Senhas novas são armazenadas com bcrypt (custo 12).
 
 ## Requisitos
 
@@ -55,7 +55,7 @@ O arquivo `.env` está no `.gitignore`. O arquivo `.env.example` contém apenas 
 - Consultas: `MathLume/Backend/db/consultas.sql`
 - EXPLAIN antes/depois: `MathLume/Backend/db/benchmark.sql`
 
-O seed é exclusivamente sintético e deve ser executado somente em ambiente de teste. Ele cria 3 perfis, 10 usuários, 20 pontuações, 30 eventos iniciais de auditoria e 10 mil eventos de benchmark.
+O seed é exclusivamente sintético e deve ser executado somente em ambiente de teste. Ele cria 3 perfis, 20 usuários da EP, 20 pontuações, 30 eventos iniciais de auditoria e 10 mil eventos de benchmark.
 
 Para carregar a massa de teste após aplicar as migrations, execute (somente em banco descartável):
 
@@ -68,7 +68,7 @@ Usuários sintéticos para validação de perfis:
 - Operador: `n3_teste_2@example.test`
 - Visitante: `n3_teste_5@example.test`
 
-As credenciais sintéticas são definidas somente no seed de teste; nunca reutilize esses dados em produção. A matriz oficial é: visitante pode listar/visualizar; operador pode listar/visualizar, criar e editar apenas o próprio registro; administrador pode executar todas as ações. A API verifica essas permissões no backend.
+Senha sintética dos usuários de teste: `TesteN3!2026`. O seed usa `pgcrypto` para gerar hashes bcrypt; nunca reutilize essas credenciais em produção. A matriz oficial é: visitante pode listar/visualizar; operador pode listar/visualizar, criar e editar apenas o próprio registro; administrador pode executar todas as ações. A API verifica essas permissões no backend.
 
 ## Testes e qualidade
 
@@ -98,6 +98,7 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 - [Roteiro resumido do vídeo](docs/n3/roteiro-video.md)
 - [Script completo de fala para o vídeo](docs/n3/script-video.md)
 - [Preparação para a arguição oral](docs/n3/arguicao-preparacao.md)
+- [Script do vídeo de demonstração](docs/n3/script-video.md)
 - [Rascunhos dos três comentários de autorrevisão da PR](docs/n3/rascunhos-autorrevisao-pr.md)
 - [Decisões técnicas para a PR](docs/n3/decisoes-tecnicas.md)
 - [Descrição sugerida da PR](docs/n3/descricao-pr.md)
