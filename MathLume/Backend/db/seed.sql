@@ -1,6 +1,6 @@
 -- N3 MathLume — dados sintéticos para testes locais / branch Neon n3-testes.
 -- NÃO executar no banco de produção. Senha de todos os usuários: TesteN3!2026
--- Hash gerado no formato compatível com crypto.scryptSync(senha, saltHex, 64).
+-- pgcrypto gera hashes bcrypt para os usuários sintéticos; use somente em banco descartável.
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
