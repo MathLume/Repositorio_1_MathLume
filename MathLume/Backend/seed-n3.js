@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
+const crypto = require('node:crypto');
 
 require('./env');
 
@@ -35,7 +36,8 @@ async function main() {
   try {
     await client.query('BEGIN');
     for (const usuario of usuarios.rows) {
-      const hash = bcrypt.hashSync('TesteN3!2026', 12);
+      const prehash = crypto.createHash('sha256').update('MathLume:bcrypt:v1:', 'utf8').update('TesteN3!2026', 'utf8').digest('base64');
+      const hash = bcrypt.hashSync(prehash, 12);
       await client.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [hash, usuario.id]);
     }
     await client.query('COMMIT');
