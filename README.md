@@ -84,8 +84,8 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 
 - O envio de e-mail da recuperação está simulado para o ambiente acadêmico. O token não é registrado em logs de produção.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
-- O seed atual contém 10 usuários e 20 pontuações; como a EP definida na N3 é `usuarios`, completar pelo menos 20 usuários sintéticos antes de declarar atendido o mínimo de 20 registros da EP.
-- O código atual utiliza `crypto.scrypt` para hash de senha; o enunciado cita bcrypt ou Argon2 no RF1. Confirmar/corrigir esse ponto antes da entrega final.
+- O seed gera 20 usuários sintéticos da EP `usuarios` e usa `pgcrypto` para gerar hashes bcrypt de teste.
+- Novas senhas e redefinições usam bcrypt com custo 12; hashes scrypt legados são migrados após autenticação válida.
 - A coluna legada `usuarios.papel` permanece durante a migração gradual para `usuarios.perfil_id`.
 - A migration deve ser aplicada primeiro em uma branch de testes/backup do Neon; não executar DOWN em produção.
 
