@@ -3,25 +3,27 @@
 -- Hash gerado no formato compatível com crypto.scryptSync(senha, saltHex, 64).
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 INSERT INTO usuarios (id, usuario, email, senha_hash, papel, perfil_id)
 SELECT
   'n3seed' || lpad(g.n::text, 10, '0'),
   'n3_teste_' || g.n,
   'n3_teste_' || g.n || '@example.test',
-  '4e334d6174684c756d65536565643100:fe8288f094465c86153680f6db3dcca223443067689b1f8baad4c593a99bb07b97a4aaae35a95f5f1f4a8da5018410755f5d7e66545f2e61b5ee1b16447dff1b',
+  crypt('TesteN3!2026', gen_salt('bf', 10)),
   CASE WHEN g.n = 1 THEN 'admin' ELSE 'usuario' END,
   (SELECT id FROM perfis WHERE nome =
     CASE WHEN g.n = 1 THEN 'administrador'
          WHEN g.n BETWEEN 2 AND 4 THEN 'operador'
          ELSE 'visitante' END)
-FROM generate_series(1, 10) AS g(n)
-ON CONFLICT (id) DO NOTHING;
+FROM generate_series(1, 20) AS g(n)
+ON CONFLICT (id) DO UPDATE SET senha_hash = EXCLUDED.senha_hash;
 
 INSERT INTO pontuacoes
   (id, usuario_id, pontos, nivel, combo_max, acertos, modo, dificuldade, venceu, erros, duracao_seg, criado_em)
 SELECT
   'n3score' || lpad(g.n::text, 9, '0'),
-  'n3seed' || lpad(((g.n - 1) % 10 + 1)::text, 10, '0'),
+  'n3seed' || lpad(((g.n - 1) % 20 + 1)::text, 10, '0'),
   (g.n * 37) % (((g.n % 15) + 3) * 60 + 1),
   (g.n % 12) + 1,
   (g.n % ((g.n % 15) + 4)),
