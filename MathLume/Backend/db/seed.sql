@@ -1,16 +1,15 @@
 -- N3 MathLume — dados sintéticos para testes locais / branch Neon n3-testes.
 -- NÃO executar no banco de produção. Senha de todos os usuários: TesteN3!2026
--- pgcrypto gera hashes bcrypt para os usuários sintéticos; use somente em banco descartável.
+-- O seed-n3.js substitui este marcador por hashes bcryptjs antes dos testes.
+-- Use somente em banco descartável.
 BEGIN;
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 INSERT INTO usuarios (id, usuario, email, senha_hash, papel, perfil_id)
 SELECT
   'n3seed' || lpad(g.n::text, 10, '0'),
   'n3_teste_' || g.n,
   'n3_teste_' || g.n || '@example.test',
-  crypt('TesteN3!2026', gen_salt('bf', 10)),
+  'pending-bcryptjs-seed',
   CASE WHEN g.n = 1 THEN 'admin' ELSE 'usuario' END,
   (SELECT id FROM perfis WHERE nome =
     CASE WHEN g.n = 1 THEN 'administrador'
