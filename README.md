@@ -98,6 +98,7 @@ A cobertura mínima exigida pelo script é de 70% para os módulos N3 de persist
 - [Roteiro resumido do vídeo](docs/n3/roteiro-video.md)
 - [Script completo de fala para o vídeo](docs/n3/script-video.md)
 - [Preparação para a arguição oral](docs/n3/arguicao-preparacao.md)
+- [Rascunhos dos três comentários de autorrevisão da PR](docs/n3/rascunhos-autorrevisao-pr.md)
 - [Decisões técnicas para a PR](docs/n3/decisoes-tecnicas.md)
 - [Descrição sugerida da PR](docs/n3/descricao-pr.md)
 
