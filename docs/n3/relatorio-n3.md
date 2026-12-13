@@ -153,8 +153,8 @@ As duas dívidas foram corrigidas em commits distintos e possuem validações au
 - A coluna legada `usuarios.papel` permanece temporariamente para compatibilidade com consumidores antigos; a migração completa para `usuarios.perfil_id` depende da atualização desses consumidores.
 - O seed contém dados sintéticos e deve ser executado somente em banco descartável/de teste. Nunca executar o seed nem migrations de reversão diretamente no banco de produção.
 - A política de retenção dos dados pessoais de auditoria e os prazos do inventário LGPD são preliminares e precisam ser aprovados pelo controlador do sistema.
-- **Ponto de conformidade a resolver antes da entrega:** o código atual utiliza `crypto.scrypt` para hash de senha. O enunciado da N3 cita expressamente bcrypt ou Argon2 no RF1. Não declarar esse requisito como plenamente atendido sem substituir/adequar o algoritmo ou obter orientação formal do professor.
-- **Ponto de conformidade a resolver antes da entrega:** a EP identificada neste relatório é `usuarios`. O seed atual contém 10 usuários e 20 pontuações; o enunciado exige pelo menos 20 registros da EP. As pontuações não substituem 20 registros de usuários. Ajustar a massa sintética ou justificar formalmente a interpretação antes de afirmar atendimento integral.
+- **RF1 — hash de senha:** senhas novas e redefinidas usam bcrypt com custo 12. Para compatibilidade, hashes scrypt preexistentes são verificados apenas no login válido e migrados para bcrypt na mesma sessão; nenhum novo hash scrypt é criado.
+- **EP — carga sintética:** a EP definida e validada é `usuarios`; o seed cria 20 usuários sintéticos, além de 20 pontuações, 30 eventos de auditoria e 10.000 eventos de benchmark.
 - A demonstração de vídeo ainda precisa ser gravada pela responsável, com login de cada perfil, ação negada com HTTP 403, auditoria com valores anteriores/posteriores, recuperação da Variante B, CSV, testes e pipeline verde. Não gravar nem divulgar tokens, senhas reais ou connection strings.
 
 ## 13. Declaração de uso de IA
