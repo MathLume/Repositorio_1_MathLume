@@ -84,3 +84,40 @@ erDiagram
 ```
 
 O modelo está na 3ª Forma Normal: perfil e permissão ficam em tabelas próprias, sem repetir o nome do perfil em cada usuário, e a auditoria guarda os valores antes/depois em JSONB só no registro histórico, sem duplicar os dados vivos das tabelas.
+## Parte C — Implementação (resumo)
+
+A matriz de permissões fica em `MathLume/Backend/permissoes.js`, com os perfis `admin`, `usuario` e `visitante` e a função `pode(perfil, codigo)`. No servidor, `exigePermissao` responde 401 para quem não está logado e 403 para quem está logado sem permissão; a rota de criar pontuação já usa essa verificação. A variante A fica em `MathLume/Backend/bloqueio-login.js` e está ligada à rota de login: as falhas são guardadas por e-mail, cinco falhas em 10 minutos bloqueiam a conta por 15 minutos com resposta 429, e um login bem-sucedido limpa as falhas. As consultas ao banco usam parâmetros, os segredos ficam em variáveis de ambiente e a sessão tem expiração. CRUD completo, auditoria automática, consulta de auditoria com paginação/CSV e visitante logado de ponta a ponta ficaram como limitações conhecidas.
+
+## Parte D — Segurança e LGPD (resumo)
+
+| Ameaça (STRIDE) | Exemplo no módulo | Mitigação |
+|---|---|---|
+| Spoofing | Login com senha de outro | Senha com hash e sal, sessão com expiração e bloqueio temporário da variante A |
+| Tampering | Editar pontuação de outro jogador | Permissão verificada no servidor, com respostas 401 e 403 |
+| Repudiation | Negar que excluiu um registro | Estrutura de auditoria com antes/depois prevista no banco |
+| Information disclosure | Senha do admin no log e CORS aberto | Correções da Parte A, com os commits referenciados na A.4 |
+| Denial of service | Força bruta no login | Limite por IP e bloqueio da conta após 5 falhas em 10 minutos, por 15 minutos |
+| Elevation of privilege | Visitante criando pontuação | Matriz de permissões por perfil verificada no servidor |
+
+LGPD: os dados pessoais tratados são nome de usuário, e-mail e pontuações, usados para autenticação e ranking. O acesso é restrito por perfil, as senhas são guardadas somente como hash e a estrutura de auditoria foi prevista para registrar quem fez o quê, garantindo rastreabilidade.
+
+## Parte E — Testes e CI
+
+Os testes com `node:test` em `MathLume/Backend/testes/n3.test.js` cobrem a matriz de permissões e a regra de bloqueio da variante A, incluindo a 5ª falha como caso de borda. Na execução local, os 8 testes passaram. O pipeline `.github/workflows/n3-ci.yml` roda esses testes a cada pull request e ficou verde no PR #133.
+
+## Parte F — Processo
+
+Branch `n3/JoelMBezerra`, commits atômicos em dias diferentes, issue mãe #112 com 8 issues filhas vinculadas e PR #133 em rascunho, sem mesclagem. Decisões de projeto: (1) perfis nomeados `admin`, `usuario` e `visitante`; (2) exclusão lógica com `excluido_em` em vez de apagar a linha; (3) regra de bloqueio como função pura testável, ligada à rota de login.
+
+## Limitações conhecidas
+
+- A sessão atual devolve `papel` (`admin`/`usuario`), não o perfil da tabela nova; o visitante logado ainda não existe de ponta a ponta e a matriz de permissões ainda não está aplicada em todas as rotas protegidas.
+- O bloqueio da variante A está ligado à rota de login e guarda as falhas em memória; se o servidor reiniciar, o contador zera. O registro de cada falha/bloqueio na auditoria e o desbloqueio manual pelo admin ainda não foram implementados.
+- As migrations, o seed e as consultas foram criados como arquivos; a execução completa no banco próprio, com EXPLAIN e prova de ROLLBACK, ainda precisa ser demonstrada.
+- A auditoria automática completa das operações, a consulta de auditoria filtrável com paginação e CSV e o CRUD completo ainda não foram implementados.
+- Foram entregues 8 testes automatizados, abaixo dos 15 testes e da cobertura de 70% previstos no enunciado, e sem selo de cobertura no README.
+- EP `pontuacoes`, EP2 `usuarios` e variante A aguardando validação do professor no momento da entrega.
+
+## Declaração de uso de IA
+
+Utilizei a ferramenta Muse, por meio da assistente Verity, como apoio para estruturar o relatório, localizar e compreender problemas no código, planejar os commits e preparar rascunhos de documentação e código. Revisei e adaptei as sugestões antes de utilizá-las. Eu mesmo escrevi os arquivos finais no repositório, executei os testes, fiz os commits e dei push. Sou responsável por todo o código e texto entregues.
