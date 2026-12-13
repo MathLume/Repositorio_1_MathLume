@@ -104,13 +104,20 @@ async function iniciar() {
 const fechar = () => pool.end();
 
 /* ---------- senhas (bcrypt; compatibilidade temporária com scrypt legado) ---------- */
+function prepararSenhaBcrypt(senha) {
+  // Pré-hash SHA-256 com separador de aplicação evita o limite de 72 bytes do bcrypt.
+  return crypto.createHash('sha256')
+    .update('MathLume:bcrypt:v1:', 'utf8')
+    .update(String(senha), 'utf8')
+    .digest('base64');
+}
 function hashSenha(senha) {
-  return bcrypt.hashSync(String(senha), 12);
+  return bcrypt.hashSync(prepararSenhaBcrypt(senha), 12);
 }
 function confereSenha(senha, guardado) {
   const hash = String(guardado || '');
   if (/^\$2[aby]\$/.test(hash)) {
-    try { return bcrypt.compareSync(String(senha), hash); }
+    try { return bcrypt.compareSync(prepararSenhaBcrypt(senha), hash); }
     catch (_) { return false; }
   }
   // Contas antigas continuam autenticando; o hash é migrado para bcrypt no login.
@@ -142,7 +149,7 @@ async function migrarHashSenhaLegada(usuarioId, senha, hashAtual) {
       entidade: 'usuarios',
       entidadeId: usuarioId,
       dadosAntes: { algoritmo: 'scrypt' },
-      dadosDepois: { algoritmo: 'bcrypt', custo: 12 }
+      dadosDepois: { algoritmo: 'bcrypt', custo: 12, prehash: 'sha256' }
     }, client);
     await client.query('COMMIT');
     return true;
