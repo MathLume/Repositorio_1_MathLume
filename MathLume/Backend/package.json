@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "criar-admin": "node criar-admin.js",
-    "importar-json": "node importar-json.js"
+    "importar-json": "node importar-json.js",
+    "test": "node --test test/n3.test.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include='**/n3.js' --test test/n3.test.js"
   },
   "dependencies": {
     "nodemailer": "^10.5.0",

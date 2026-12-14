@@ -15,6 +15,7 @@ const crypto = require('crypto');
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
 const PRECOS_LOJA = require('./precos-loja');
+const n3 = require('./n3'); // N3: matriz de permissões, bloqueio, auditoria
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -95,6 +96,27 @@ async function exigeAdmin(req) {
   if (u.papel !== 'admin') throw new ErroHttp(403, 'Apenas administradores podem fazer isso.');
   return u;
 }
+/* N3 (RF2): autorização por ação, verificada no servidor.
+   Sem login = 401 (exigeLogin); logado sem permissão = 403. */
+async function exigePermissao(req, acao) {
+  const u = await exigeLogin(req);
+  if (!n3.pode(u.papel, acao)) throw new ErroHttp(403, 'Você não tem permissão para fazer isso.');
+  return u;
+}
+/* N3 (RF4): registra na trilha de auditoria. Nunca recebe senha,
+   hash ou token (resumoUsuario/sanitizarAuditoria removem). Se a
+   auditoria falhar, registra no log e não derruba a ação já feita. */
+async function auditar(req, ator, acao, entidade, entidadeId, antes, depois) {
+  try {
+    await banco.registrarAuditoria({
+      atorId: ator ? ator.id : null,
+      atorUsuario: ator ? ator.usuario : null,
+      acao, entidade, entidadeId, ip: ipDe(req), antes, depois
+    });
+  } catch (e) {
+    console.error('Falha ao registrar auditoria (' + acao + '):', e.message);
+  }
+}
 
 /* ---------- validações ---------- */
 function validarNovoUsuario(b) {
@@ -131,6 +153,7 @@ rota('GET', '/api/saude', () => ({ ok: true }));
 rota('POST', '/api/cadastro', async (req) => {
   limitar('cad:' + ipDe(req), 15, 15 * 60000);
   const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario');
+  await auditar(req, user, 'criacao', 'usuarios', user.id, null, n3.resumoUsuario(user));
   return { status: 201, corpo: { usuario: publico(user), token: await criarSessao(user.id) } };
 });
 
@@ -145,36 +168,71 @@ rota('GET', '/api/disponivel', async (req, url) => {
   };
 });
 
+/* Login (RF1 + Variante A): hash scrypt + sessão com expiração já
+   existiam. A N3 adiciona o bloqueio por conta: 5 falhas em 10 min
+   bloqueiam por 15 min. A mensagem é sempre a mesma genérica, para
+   não revelar se a conta existe, está excluída ou está bloqueada.
+   O rate limit por IP continua valendo em paralelo. */
 rota('POST', '/api/login', async (req) => {
   limitar('login:' + ipDe(req), 15, 15 * 60000);
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  const generico = () => new ErroHttp(401, n3.MENSAGEM_LOGIN_GENERICA);
+
+  if (u && !u.deleted_at && n3.estaBloqueado(u)) {
+    await auditar(req, u, 'falha_login', 'usuarios', u.id, null, { motivo: 'conta_bloqueada' });
+    throw generico();
+  }
+  if (!u || u.deleted_at || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    if (u && !u.deleted_at) {
+      const estado = await banco.registrarFalhaLogin(u.id);
+      await auditar(req, u, 'falha_login', 'usuarios', u.id, null,
+        { falhas_na_janela: estado ? estado.falhas_login : null });
+      if (estado && estado.bloqueou) {
+        await auditar(req, u, 'bloqueio', 'usuarios', u.id, null,
+          { bloqueado_ate: estado.bloqueado_ate.toISOString(), duracao_min: 15 });
+      }
+    }
+    throw generico();
+  }
+  await banco.limparFalhasLogin(u.id);
+  await auditar(req, u, 'login', 'usuarios', u.id, null, { papel: u.papel });
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
 rota('POST', '/api/logout', async (req) => {
   const h = req.headers.authorization || '';
-  if (h.startsWith('Bearer ')) await encerrarSessao(h.slice(7));
+  if (h.startsWith('Bearer ')) {
+    const u = await usuarioDaSessao(h.slice(7));
+    await encerrarSessao(h.slice(7));
+    if (u) await auditar(req, u, 'logout', 'usuarios', u.id, null, null);
+  }
   return { ok: true };
 });
 
 rota('GET', '/api/me', async (req) => ({ usuario: publico(await exigeLogin(req)) }));
 
 rota('PATCH', '/api/me', async (req) => {
-  const u = await exigeLogin(req);
-  const nome = String((await lerCorpo(req)).usuario || '').trim();
+  const u = await exigePermissao(req, 'usuarios:editar');
+  const corpo = await lerCorpo(req);
+  if (corpo.papel !== undefined && corpo.papel !== u.papel) {
+    throw new ErroHttp(403, 'Você não pode alterar o seu próprio papel.');
+  }
+  const nome = String(corpo.usuario || '').trim();
   if (nome.length < 3 || nome.length > 24 || !/^[\p{L}\p{N}_.-]+$/u.test(nome)) throw new ErroHttp(400, 'Usuário inválido (3 a 24 caracteres, sem espaços).');
-  try { return { usuario: publico(await banco.renomearUsuario(u.id, nome)) }; }
-  catch (e) {
+  try {
+    const atualizado = await banco.renomearUsuario(u.id, nome);
+    await auditar(req, u, 'alteracao', 'usuarios', u.id, n3.resumoUsuario(u), n3.resumoUsuario(atualizado));
+    return { usuario: publico(atualizado) };
+  } catch (e) {
     if (e instanceof banco.ErroUnico) throw new ErroHttp(409, 'Este nome de usuário já está em uso.');
     throw e;
   }
 });
 
 rota('POST', '/api/pontuacoes', async (req) => {
-  const u = await exigeLogin(req);
+  const u = await exigePermissao(req, 'pontuacoes:criar');
   limitar('pont:' + u.id, 60, 60000);
   const b = await lerCorpo(req);
   const pontos = int(b.pontos), nivel = int(b.nivel), combo = int(b.comboMax), acertos = int(b.acertos);
@@ -236,6 +294,122 @@ rota('POST', '/api/loja/comprar', async (req) => {
   return { ok: true, lumes };
 });
 
+/* ----- N3: EP usuarios (CRUD), EP2 pontuacoes e auditoria ----- */
+const publicoCompleto = (u) => ({ ...publico(u), criado_em: u.criado_em, deleted_at: u.deleted_at || null });
+
+rota('GET', '/api/usuarios', async (req, url) => {
+  await exigePermissao(req, 'usuarios:listar');
+  const incluirExcluidos = url.searchParams.get('incluirExcluidos') === '1';
+  return { usuarios: (await banco.listarUsuarios({ incluirExcluidos })).map(publicoCompleto) };
+});
+
+rota('POST', '/api/usuarios', async (req) => {
+  const adm = await exigePermissao(req, 'usuarios:criar');
+  const { dados, erro, status } = n3.validarDadosUsuario(await lerCorpo(req),
+    { exigirSenha: true, permitirPapel: true });
+  if (erro) throw new ErroHttp(status || 400, erro);
+  const user = await cadastrar(
+    { usuario: dados.usuario, email: dados.email, senha: dados.senha }, dados.papel || 'usuario');
+  await auditar(req, adm, 'criacao', 'usuarios', user.id, null, n3.resumoUsuario(user));
+  return { status: 201, corpo: { usuario: publicoCompleto(user) } };
+});
+
+rota('GET', '/api/usuarios/:id', async (req, url, id) => {
+  const ator = await exigeLogin(req);
+  if (!n3.podeAcessarUsuario(ator, id, 'usuarios:ler')) {
+    throw new ErroHttp(403, 'Você não tem permissão para ver este usuário.');
+  }
+  const alvo = await banco.porId(id);
+  if (!alvo || (alvo.deleted_at && ator.papel !== 'admin')) throw new ErroHttp(404, 'Usuário não encontrado.');
+  return { usuario: publicoCompleto(alvo) };
+});
+
+rota('PATCH', '/api/usuarios/:id', async (req, url, id) => {
+  const ator = await exigeLogin(req);
+  if (!n3.podeAcessarUsuario(ator, id, 'usuarios:editar')) {
+    throw new ErroHttp(403, 'Você não tem permissão para editar este usuário.');
+  }
+  const corpo = await lerCorpo(req);
+  const ehAdmin = ator.papel === 'admin';
+  if (!ehAdmin && corpo.papel !== undefined && corpo.papel !== ator.papel) {
+    throw new ErroHttp(403, 'Você não pode alterar o seu próprio papel.');
+  }
+  const { dados, erro, status } = n3.validarDadosUsuario(corpo,
+    { parcial: true, permitirPapel: ehAdmin });
+  if (erro) throw new ErroHttp(status || 400, erro);
+  const antes = await banco.porId(id);
+  if (!antes || antes.deleted_at) throw new ErroHttp(404, 'Usuário não encontrado.');
+  let atualizado;
+  try { atualizado = await banco.atualizarUsuario(id, dados); }
+  catch (e) {
+    if (e instanceof banco.ErroUnico) {
+      throw new ErroHttp(409, e.campo === 'email' ? 'Este e-mail já está cadastrado.' : 'Este nome de usuário já está em uso.');
+    }
+    throw e;
+  }
+  if (!atualizado) throw new ErroHttp(404, 'Usuário não encontrado.');
+  await auditar(req, ator, 'alteracao', 'usuarios', id, n3.resumoUsuario(antes), n3.resumoUsuario(atualizado));
+  return { usuario: publicoCompleto(atualizado) };
+});
+
+rota('DELETE', '/api/usuarios/:id', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'usuarios:excluir');
+  if (id === adm.id) throw new ErroHttp(400, 'Você não pode excluir a sua própria conta.');
+  const antes = await banco.porId(id);
+  if (!antes || antes.deleted_at || !(await banco.excluirUsuario(id))) {
+    throw new ErroHttp(404, 'Usuário não encontrado.');
+  }
+  await auditar(req, adm, 'exclusao', 'usuarios', id,
+    n3.resumoUsuario(antes), { ...n3.resumoUsuario(antes), deleted_at: 'agora' });
+  return { ok: true, exclusaoLogica: true };
+});
+
+rota('POST', '/api/usuarios/:id/restaurar', async (req, url, id) => {
+  const adm = await exigePermissao(req, 'usuarios:restaurar');
+  const restaurado = await banco.restaurarUsuario(id);
+  if (!restaurado) throw new ErroHttp(404, 'Usuário excluído não encontrado.');
+  await auditar(req, adm, 'restauracao', 'usuarios', id,
+    { deleted_at: 'excluido' }, n3.resumoUsuario(restaurado));
+  return { usuario: publicoCompleto(restaurado) };
+});
+
+/* EP2: usuario só as próprias; admin todas ou filtradas; visitante 403. */
+rota('GET', '/api/pontuacoes', async (req, url) => {
+  const ator = await exigePermissao(req, 'pontuacoes:listar');
+  const limite = Math.min(100, Math.max(1, int(url.searchParams.get('limite')) || 50));
+  const pagina = Math.max(1, int(url.searchParams.get('pagina')) || 1);
+  const usuarioId = ator.papel === 'admin'
+    ? (url.searchParams.get('usuarioId') || null)
+    : ator.id;
+  const pontuacoes = await banco.listarPontuacoes(
+    { usuarioId, limite, deslocamento: (pagina - 1) * limite });
+  return { pontuacoes, pagina, limite };
+});
+
+/* RF5: consulta de auditoria só admin, filtros + página de 20. */
+rota('GET', '/api/auditoria', async (req, url) => {
+  await exigePermissao(req, 'auditoria:consultar');
+  const { filtros, erro } = n3.normalizarFiltrosAuditoria(Object.fromEntries(url.searchParams));
+  if (erro) throw new ErroHttp(400, erro);
+  const { registros, total } = await banco.consultarAuditoria(filtros);
+  return {
+    registros, total, pagina: filtros.pagina,
+    itensPorPagina: filtros.limite, totalPaginas: n3.totalPaginas(total, filtros.limite)
+  };
+});
+
+rota('GET', '/api/auditoria/exportar.csv', async (req, url) => {
+  await exigePermissao(req, 'auditoria:exportar');
+  const { filtros, erro } = n3.normalizarFiltrosAuditoria(Object.fromEntries(url.searchParams));
+  if (erro) throw new ErroHttp(400, erro);
+  const registros = await banco.exportarAuditoria(filtros);
+  return {
+    texto: n3.auditoriaParaCsv(registros),
+    tipo: 'text/csv; charset=utf-8',
+    cabecalhos: { 'Content-Disposition': 'attachment; filename="auditoria-n3.csv"' }
+  };
+});
+
 /* ----- administração ----- */
 rota('GET', '/api/admin/usuarios', async (req) => {
   await exigeAdmin(req);
@@ -244,36 +418,48 @@ rota('GET', '/api/admin/usuarios', async (req) => {
 
 // Adiciona (quantidade > 0) ou retira (quantidade < 0) Lumes de um usuário.
 rota('POST', '/api/admin/usuarios/:id/lumes', async (req, url, id) => {
-  await exigeAdmin(req);
+  const adm = await exigeAdmin(req);
   const qtd = Number((await lerCorpo(req)).quantidade);
   if (!Number.isInteger(qtd) || qtd === 0 || Math.abs(qtd) > 1000000) throw new ErroHttp(400, 'Informe uma quantidade inteira diferente de zero (até 1.000.000).');
+  const antes = await banco.saldoLumes(id);
   const lumes = await banco.ajustarLumes(id, qtd);
   if (lumes === null) throw new ErroHttp(404, 'Usuário não encontrado.');
+  await auditar(req, adm, 'ajuste_lumes', 'usuarios', id, { lumes: antes }, { lumes });
   return { ok: true, lumes };
 });
 
 rota('POST', '/api/admin/usuarios', async (req) => {
-  await exigeAdmin(req);
+  const adm = await exigeAdmin(req);
   const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'admin');
+  await auditar(req, adm, 'criacao', 'usuarios', user.id, null, n3.resumoUsuario(user));
   return { status: 201, corpo: { usuario: publico(user) } };
 });
 
+/* Mantida para o painel ADM atual; agora é exclusão lógica (RF3),
+   com restauração em POST /api/usuarios/:id/restaurar. */
 rota('DELETE', '/api/admin/usuarios/:id', async (req, url, id) => {
   const adm = await exigeAdmin(req);
   if (id === adm.id) throw new ErroHttp(400, 'Você não pode excluir a sua própria conta.');
-  if (!(await banco.excluirUsuario(id))) throw new ErroHttp(404, 'Usuário não encontrado.');
-  return { ok: true };
+  const antes = await banco.porId(id);
+  if (!antes || antes.deleted_at || !(await banco.excluirUsuario(id))) {
+    throw new ErroHttp(404, 'Usuário não encontrado.');
+  }
+  await auditar(req, adm, 'exclusao', 'usuarios', id,
+    n3.resumoUsuario(antes), { ...n3.resumoUsuario(antes), deleted_at: 'agora' });
+  return { ok: true, exclusaoLogica: true };
 });
 
 rota('DELETE', '/api/admin/usuarios/:id/pontuacoes', async (req, url, id) => {
-  await exigeAdmin(req);
+  const adm = await exigeAdmin(req);
   await banco.zerarPontuacoesUsuario(id);
+  await auditar(req, adm, 'zerar_pontuacoes', 'pontuacoes', id, null, { usuario_id: id });
   return { ok: true };
 });
 
 rota('DELETE', '/api/admin/pontuacoes', async (req) => {
-  await exigeAdmin(req);
+  const adm = await exigeAdmin(req);
   await banco.zerarTodasPontuacoes();
+  await auditar(req, adm, 'zerar_pontuacoes', 'pontuacoes', null, null, { todas: true });
   return { ok: true };
 });
 
@@ -286,6 +472,14 @@ async function tratarApi(req, res, url) {
       const m = r.re.exec(url.pathname);
       if (m && r.metodo === req.method) {
         const saida = await r.fn(req, url, ...m.slice(1));
+        if (saida && saida.texto !== undefined) {
+          res.writeHead(saida.status || 200, {
+            'Content-Type': saida.tipo || 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+            ...(saida.cabecalhos || {})
+          });
+          return res.end(saida.texto);
+        }
         return saida && saida.corpo ? responder(res, saida.status || 200, saida.corpo) : responder(res, 200, saida);
       }
     }

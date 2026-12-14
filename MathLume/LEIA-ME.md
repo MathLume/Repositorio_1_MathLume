@@ -7,6 +7,9 @@ MathLume/
 ├── Backend/             ← servidor + conexão com o banco (PostgreSQL no Neon)
 │   ├── server.js        ← API + serve a pasta Frontend (no PC); no Vercel só a API
 │   ├── db.js            ← todo acesso ao banco passa por aqui
+│   ├── n3.js            ← N3: matriz de permissões, bloqueio, auditoria (lógica pura)
+│   ├── test/n3.test.js  ← testes da N3 (node:test, sem banco): npm test
+│   ├── db/gerar_carga.js← carga de 10 mil registros de auditoria + medição
 │   ├── schema.sql       ← as tabelas (criadas sozinhas quando o servidor liga)
 │   ├── precos-loja.js   ← preços da loja em Lumes, conferidos pelo servidor
 │   ├── env.js           ← lê o arquivo .env
@@ -23,11 +26,14 @@ MathLume/
 ```
 
 ## Banco de dados (Neon / PostgreSQL)
-Tabelas: `usuarios`, `pontuacoes`, `sessoes` e `recuperacao_senhas` (veja `Backend/schema.sql`).
+Tabelas: `usuarios`, `pontuacoes`, `sessoes`, `recuperacao_senhas` e, desde a N3,
+`perfis`, `permissoes`, `perfil_permissoes` e `auditoria` (veja `Backend/schema.sql`).
 - Nome de usuário e e-mail não se repetem (maiúsculas/minúsculas contam como iguais) —
   garantido pelo próprio banco, não só pelo código.
 - Senhas guardadas com scrypt + sal. Sessões guardam só o hash do token.
-- Excluir um usuário apaga as pontuações e sessões dele junto.
+- Excluir um usuário é **exclusão lógica** (`deleted_at`, desde a N3): a conta não loga,
+  as sessões são encerradas, ela sai do ranking/listagens e pode ser restaurada pelo ADM.
+  Pontuações e auditoria são preservadas.
 - **Lumes** (moeda do jogo) ficam na coluna `usuarios.lumes`. Conta nova começa com **250**;
   o saldo nunca fica negativo (garantido pelo banco). Só o servidor desconta (compras) e só o ADM
   adiciona/retira (Painel do ADM).
@@ -75,6 +81,27 @@ Dica: para testar mudanças sem mexer nos dados reais, crie uma *branch* no Neon
 | GET/POST/DELETE | /api/admin/... | só ADM |
 | POST | /api/admin/usuarios/:id/lumes `{ quantidade }` | só ADM (positivo adiciona, negativo retira) |
 | GET | /api/saude | verificação da hospedagem (não acessa o banco) |
+| GET/POST | /api/usuarios | só ADM (listar/criar; `?incluirExcluidos=1` mostra excluídos) |
+| GET/PATCH | /api/usuarios/:id | ADM ou o próprio usuário (não-admin não muda o papel) |
+| DELETE | /api/usuarios/:id | só ADM (exclusão lógica; não exclui a si mesmo) |
+| POST | /api/usuarios/:id/restaurar | só ADM |
+| GET | /api/pontuacoes | logado (usuário só as próprias; ADM todas/`?usuarioId=`; visitante 403) |
+| GET | /api/auditoria?de=&ate=&ator=&acao=&pagina= | só ADM (20 por página) |
+| GET | /api/auditoria/exportar.csv | só ADM (mesmos filtros) |
+
+## Módulo N3 — Perfis, Permissões e Auditoria
+Entrega da N3 de Projeto Integrador II (Alexandre Gustavo de Assunção da Silva,
+matrícula 6821). EP proposta `usuarios`, EP2 `pontuacoes` (aguardando confirmação
+do professor), Variante A: **5 falhas de login em 10 min bloqueiam a conta por
+15 min**, com mensagem genérica e desbloqueio automático.
+- Três perfis (`admin`, `usuario`, `visitante`) com matriz de permissões verificada
+  no servidor (`Backend/n3.js`): sem login **401**, sem permissão **403**.
+- Trilha de auditoria (`auditoria`): criação/alteração/exclusão/restauração de
+  usuário, login, falha, bloqueio e ações do ADM, com ator, IP, UTC e antes/depois
+  em JSON — nunca senha, hash ou token.
+- Documentação completa em `docs/n3/` (Partes A–H e relatório), migrations
+  reversíveis em `db/migrations/`, CI em `.github/workflows/n3-ci.yml`.
+- Testes sem banco: `cd MathLume/Backend && npm test` (cobertura: `npm run test:coverage`).
 
 ## Cuidados ao trabalhar em equipe
 - Antes de dar `push`, procure por `<<<<<<<` no projeto: marcas de conflito do Git esquecidas
