@@ -1,0 +1,32 @@
+name: N3 CI
+
+# Testes do módulo de Perfis, Permissões e Auditoria.
+# Não exigem DATABASE_URL nem rede: testam só a lógica pura (n3.js).
+on:
+  push:
+    branches:
+      - 'n3/**'
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  testes-n3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Sintaxe dos arquivos do backend
+        working-directory: MathLume/Backend
+        run: |
+          node --check server.js
+          node --check db.js
+          node --check n3.js
+      - name: Testes automatizados (node:test)
+        working-directory: MathLume/Backend
+        run: npm test
+      - name: Cobertura do código novo (n3.js)
+        working-directory: MathLume/Backend
+        run: npm run test:coverage
