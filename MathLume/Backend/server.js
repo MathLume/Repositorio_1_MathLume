@@ -14,6 +14,8 @@ const crypto = require('crypto');
 
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
+const { pode } = require('./permissoes');
+const { avaliarBloqueio } = require('./bloqueio-login');
 const PRECOS_LOJA = require('./precos-loja');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
@@ -33,8 +35,7 @@ async function garantirAdmin() {
     await criarUsuario({ usuario, email, senha, papel: 'admin' });
     console.log('\n🔐 Usuário ADM criado:');
     console.log('   e-mail: ' + email);
-    console.log('   senha : ' + senha + (gerada ? '   (gerada agora — anote! não será mostrada de novo)' : ''));
-    console.log('   Para criar outro ADM:  node criar-admin.js "nome" "email" "senha"\n');
+    console.log('   senha definida pela variável ADMIN_SENHA e não exibida no log.');
   } catch (e) {
     console.error('Não foi possível criar o ADM inicial:', e.message);
   }
@@ -57,7 +58,15 @@ function limitar(chave, max, janelaMs) {
   if (++l.n > max) throw new ErroHttp(429, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
 }
 setInterval(() => { const a = Date.now(); limites.forEach((v, k) => { if (v.fim < a) limites.delete(k); }); }, 600000).unref();
-
+const falhasLogin = new Map();
+function conferirBloqueio(email) {
+  const avaliacao = avaliarBloqueio(falhasLogin.get(email) || [], Date.now());
+  if (avaliacao.bloqueado) {
+    const minutos = Math.ceil((avaliacao.desbloqueiaEm - Date.now()) / 60000);
+    throw new ErroHttp(429, 'Conta bloqueada temporariamente. Tente novamente em ' + minutos + ' minuto(s).');
+  }
+  return avaliacao;
+}
 function responder(res, status, obj) {
   const corpo = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -93,6 +102,14 @@ async function exigeLogin(req) {
 async function exigeAdmin(req) {
   const u = await exigeLogin(req);
   if (u.papel !== 'admin') throw new ErroHttp(403, 'Apenas administradores podem fazer isso.');
+  return u;
+}
+async function exigePermissao(req, codigo) {
+  const u = await exigeLogin(req);
+  const perfil = u.papel === 'admin' ? 'admin' : 'usuario';
+  if (!pode(perfil, codigo)) {
+    throw new ErroHttp(403, 'Seu perfil nao tem permissao para isso.');
+  }
   return u;
 }
 
@@ -149,8 +166,16 @@ rota('POST', '/api/login', async (req) => {
   limitar('login:' + ipDe(req), 15, 15 * 60000);
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
+  conferirBloqueio(email);
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    const falhas = falhasLogin.get(email) || [];
+    falhas.push(Date.now());
+    falhasLogin.set(email, falhas);
+    conferirBloqueio(email);
+    throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  }
+  falhasLogin.delete(email);
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
@@ -174,7 +199,7 @@ rota('PATCH', '/api/me', async (req) => {
 });
 
 rota('POST', '/api/pontuacoes', async (req) => {
-  const u = await exigeLogin(req);
+const u = await exigePermissao(req, 'criar_pontuacao');
   limitar('pont:' + u.id, 60, 60000);
   const b = await lerCorpo(req);
   const pontos = int(b.pontos), nivel = int(b.nivel), combo = int(b.comboMax), acertos = int(b.acertos);
@@ -278,7 +303,20 @@ rota('DELETE', '/api/admin/pontuacoes', async (req) => {
 });
 
 async function tratarApi(req, res, url) {
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
+const origensPermitidas = new Set([
+  'https://mathlume.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+const origem = req.headers.origin;
+const cors = {
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+  Vary: 'Origin',
+};
+if (origensPermitidas.has(origem)) {
+  cors['Access-Control-Allow-Origin'] = origem;
+}
   Object.entries(cors).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
