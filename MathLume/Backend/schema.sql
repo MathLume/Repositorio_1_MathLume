@@ -164,9 +164,9 @@ CREATE TABLE IF NOT EXISTS auditoria (
 CREATE INDEX IF NOT EXISTS auditoria_criado_idx
   ON auditoria (criado_em DESC, id DESC);
 CREATE INDEX IF NOT EXISTS auditoria_ator_criado_idx
-  ON auditoria (ator_id, criado_em DESC);
+  ON auditoria (ator_id, criado_em DESC, id DESC);
 CREATE INDEX IF NOT EXISTS auditoria_acao_criado_idx
-  ON auditoria (acao, criado_em DESC);
+  ON auditoria (acao, criado_em DESC, id DESC);
 CREATE INDEX IF NOT EXISTS pontuacoes_usuario_criado_idx
   ON pontuacoes (usuario_id, criado_em DESC);
 CREATE INDEX IF NOT EXISTS usuarios_deleted_idx
