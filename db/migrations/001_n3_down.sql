@@ -1,0 +1,12 @@
+BEGIN;
+DROP TABLE IF EXISTS n3_ep_versions;
+DROP TABLE IF EXISTS n3_password_reset_tokens;
+DROP TABLE IF EXISTS n3_login_locks;
+DROP TABLE IF EXISTS n3_login_attempts;
+DROP TABLE IF EXISTS n3_audit;
+DROP TABLE IF EXISTS n3_user_profiles;
+DROP TABLE IF EXISTS n3_profile_permissions;
+DROP TABLE IF EXISTS n3_permissions;
+DROP TABLE IF EXISTS n3_profiles;
+ALTER TABLE pontuacoes DROP COLUMN IF EXISTS excluido_em;
+COMMIT;
