@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathLume N3 — Perfis, Permissões e Auditoria</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.45}
+  section{border:1px solid #ccc;border-radius:10px;padding:16px;margin:16px 0}
+  label{display:inline-block;margin:4px 8px 4px 0} input,select{padding:6px}
+  button{padding:7px 14px;margin:4px 4px 4px 0;cursor:pointer}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  td,th{border:1px solid #ddd;padding:5px 8px;text-align:left;vertical-align:top}
+  pre{background:#111;color:#eee;padding:12px;border-radius:8px;overflow:auto;max-height:320px}
+  .erro{color:#b00020}.ok{color:#0a6b0a}
+</style>
+</head>
+<body>
+<h1>MathLume N3 — Perfis, Permissões e Auditoria</h1>
+<p>Entidade Principal (EP): <strong>partidas (pontuacoes)</strong>.
+   Variante configurada no servidor: <strong id="variante">…</strong></p>
+
+<section>
+  <h2>1. Login</h2>
+  <label>E-mail <input id="email" type="email" autocomplete="username"></label>
+  <label>Senha <input id="senha" type="password" autocomplete="current-password"></label>
+  <button id="btnLogin">Entrar</button>
+  <button id="btnLogout">Sair</button>
+  <p id="quem">Não autenticado.</p>
+</section>
+
+<section>
+  <h2>2. Partidas (EP)</h2>
+  <label>Pontos <input id="pontos" type="number" value="100" min="0"></label>
+  <label>Nível <input id="nivel" type="number" value="1" min="1"></label>
+  <label>Acertos <input id="acertos" type="number" value="10" min="0"></label>
+  <label>Modo <select id="modo"><option>finito</option><option>infinito</option></select></label>
+  <label>Dificuldade <select id="dificuldade"><option>facil</option><option selected>medio</option><option>dificil</option></select></label>
+  <button id="btnCriar">Criar partida</button>
+  <button id="btnListar">Listar</button>
+  <div id="listaEp"></div>
+</section>
+
+<section>
+  <h2>3. Auditoria (só Administrador)</h2>
+  <label>Ação <select id="filtroAcao">
+    <option value="">todas</option><option>create</option><option>update</option>
+    <option>delete</option><option>restore</option><option>login</option>
+    <option>failed_login</option><option>login_lock</option>
+    <option>password_change</option><option>version_restore</option>
+  </select></label>
+  <button id="btnAuditoria">Consultar</button>
+  <button id="btnCsv">Exportar CSV (IP mascarado)</button>
+  <div id="listaAuditoria"></div>
+</section>
+
+<section>
+  <h2>4. Variante (RF-V)</h2>
+  <p>A: desbloqueio manual · B: recuperação de senha · C: versões da EP.</p>
+  <label>E-mail p/ desbloqueio/recuperação <input id="emailVariante" type="email"></label>
+  <button id="btnUnlock">A: desbloquear (Admin)</button>
+  <button id="btnReset">B: pedir recuperação</button><br>
+  <label>Token <input id="tokenReset" size="40"></label>
+  <label>Nova senha <input id="novaSenha" type="password"></label>
+  <button id="btnResetConfirm">B: confirmar nova senha</button><br>
+  <label>ID da EP <input id="epId" size="20"></label>
+  <button id="btnVersoes">C: ver versões (Admin)</button>
+  <label>Versão <input id="versao" type="number" min="1" value="1" style="width:60px"></label>
+  <button id="btnRestaurarVersao">C: restaurar versão (Admin)</button>
+</section>
+
+<section><h2>Resposta da API</h2><pre id="saida">—</pre></section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = () => localStorage.getItem('mathlume_token') || '';
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mostrar(obj, erro) {
+  $('saida').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+  $('saida').className = erro ? 'erro' : '';
+}
+async function api(metodo, rota, corpo) {
+  const res = await fetch(rota, {
+    method: metodo,
+    headers: { 'Content-Type': 'application/json',
+               ...(token() ? { Authorization: 'Bearer ' + token() } : {}) },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  const texto = await res.text();
+  let dados; try { dados = JSON.parse(texto); } catch { dados = texto; }
+  mostrar({ status: res.status, dados }, !res.ok);
+  return { status: res.status, dados };
+}
+async function quemSou() {
+  if (!token()) { $('quem').textContent = 'Não autenticado.'; return; }
+  const { status, dados } = await api('GET', '/api/n3/me');
+  $('quem').innerHTML = status === 200
+    ? `Logado como <strong>${esc(dados.usuario.usuario)}</strong> — perfil <strong>${esc(dados.usuario.perfil)}</strong>`
+    : 'Sessão inválida ou expirada.';
+}
+$('btnLogin').onclick = async () => {
+  const { status, dados } = await api('POST', '/api/login',
+    { email: $('email').value, senha: $('senha').value });
+  if (status === 200 && dados.token) localStorage.setItem('mathlume_token', dados.token);
+  quemSou();
+};
+$('btnLogout').onclick = async () => {
+  await api('POST', '/api/logout', {});
+  localStorage.removeItem('mathlume_token'); quemSou();
+};
+const dadosEp = () => ({ pontos: Number($('pontos').value), nivel: Number($('nivel').value),
+  combo_max: 0, acertos: Number($('acertos').value), modo: $('modo').value,
+  dificuldade: $('dificuldade').value, venceu: true, erros: 0, duracao_seg: 60 });
+$('btnCriar').onclick = () => api('POST', '/api/n3/ep', dadosEp()).then(listar);
+async function listar() {
+  const { status, dados } = await api('GET', '/api/n3/ep');
+  if (status !== 200) { $('listaEp').innerHTML = ''; return; }
+  $('listaEp').innerHTML = '<table><tr><th>ID</th><th>Autor</th><th>Pontos</th><th>Nível</th><th>Ações</th></tr>' +
+    dados.items.map((p) => `<tr><td>${esc(p.id)}</td><td>${esc(p.autor)}</td><td>${p.pontos}</td><td>${p.nivel}</td>
+      <td><button onclick="editar('${p.id}')">Editar +10</button>
+          <button onclick="excluir('${p.id}')">Excluir (Admin)</button>
+          <button onclick="restaurar('${p.id}')">Restaurar (Admin)</button></td></tr>`).join('') + '</table>';
+}
+$('btnListar').onclick = listar;
+window.editar = async (id) => {
+  const { dados } = await api('GET', '/api/n3/ep/' + id);
+  const p = dados.item;
+  await api('PATCH', '/api/n3/ep/' + id, { pontos: p.pontos + 10, nivel: p.nivel,
+    combo_max: p.combo_max, acertos: p.acertos, modo: p.modo,
+    dificuldade: p.dificuldade, venceu: p.venceu, erros: p.erros, duracao_seg: p.duracao_seg });
+  listar();
+};
+window.excluir = (id) => api('DELETE', '/api/n3/ep/' + id).then(listar);
+window.restaurar = (id) => api('POST', `/api/n3/ep/${id}/restore`, {}).then(listar);
+$('btnAuditoria').onclick = async () => {
+  const acao = $('filtroAcao').value;
+  const { status, dados } = await api('GET', '/api/n3/audit' + (acao ? '?action=' + acao : ''));
+  if (status !== 200) { $('listaAuditoria').innerHTML = ''; return; }
+  $('listaAuditoria').innerHTML = '<table><tr><th>Quando (UTC)</th><th>Ator</th><th>Ação</th><th>Registro</th><th>Antes → Depois</th></tr>' +
+    dados.items.map((a) => `<tr><td>${esc(a.occurred_at)}</td><td>${esc(a.ator || '—')}</td><td>${esc(a.action)}</td>
+      <td>${esc(a.entity_id || '—')}</td><td>${esc(JSON.stringify(a.before_data))} → ${esc(JSON.stringify(a.after_data))}</td></tr>`).join('') + '</table>';
+};
+$('btnCsv').onclick = async () => {
+  const res = await fetch('/api/n3/audit.csv', { headers: { Authorization: 'Bearer ' + token() } });
+  if (!res.ok) { mostrar({ status: res.status, dados: await res.text() }, true); return; }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a'); a.href = url; a.download = 'mathlume-auditoria.csv'; a.click();
+  URL.revokeObjectURL(url); mostrar('CSV exportado (IP mascarado).');
+};
+$('btnUnlock').onclick = () => api('POST', '/api/n3/variant/unlock', { email: $('emailVariante').value });
+$('btnReset').onclick = () => api('POST', '/api/n3/variant/reset/request', { email: $('emailVariante').value });
+$('btnResetConfirm').onclick = () => api('POST', '/api/n3/variant/reset/confirm',
+  { token: $('tokenReset').value, password: $('novaSenha').value });
+$('btnVersoes').onclick = () => api('GET', '/api/n3/variant/versions/' + $('epId').value);
+$('btnRestaurarVersao').onclick = () => api('POST', '/api/n3/variant/restore/' + $('epId').value,
+  { version: Number($('versao').value) }).then(listar);
+fetch('/api/n3/variant/status').then((r) => r.json())
+  .then((d) => { $('variante').textContent = d.variant; }).catch(() => {});
+quemSou();
+</script>
+</body>
+</html>

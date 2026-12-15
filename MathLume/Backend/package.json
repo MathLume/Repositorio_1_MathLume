@@ -6,9 +6,14 @@
   "scripts": {
     "start": "node server.js",
     "criar-admin": "node criar-admin.js",
-    "importar-json": "node importar-json.js"
+    "importar-json": "node importar-json.js",
+    "test": "node --test test/*.test.js",
+    "test:coverage": "rm -rf coverage && for V in A B C; do N3_VARIANT=$V npx c8 --clean=false --temp-directory=coverage/tmp --all --include=n3-module.js --include=n3-validation.js --include=n3-variant-rules.js --reporter=text node --test test/*.test.js || exit 1; done && npx c8 report --temp-directory=coverage/tmp --all --include=n3-module.js --include=n3-validation.js --include=n3-variant-rules.js --check-coverage --lines 70 --reporter=text --reporter=html --reports-dir=coverage",
+    "migrate:n3": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f ../../db/migrations/001_n3_up.sql",
+    "rollback:n3": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f ../../db/migrations/001_n3_down.sql"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "nodemailer": "^10.5.0",
     "pg": "^8.13.0"
   },
@@ -16,5 +21,8 @@
     "node": ">=18"
   },
   "license": "UNLICENSED",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "c8": "^10.1.3"
+  }
 }
