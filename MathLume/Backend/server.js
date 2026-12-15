@@ -15,11 +15,13 @@ const crypto = require('crypto');
 require('./env'); // carrega o .env (DATABASE_URL, ADMIN_SENHA...)
 const banco = require('./db');
 const PRECOS_LOJA = require('./precos-loja');
+const n3 = require('./n3-module');
 const { confereSenha, criarUsuario, criarSessao, usuarioDaSessao, encerrarSessao, limparSessoesExpiradas } = banco;
 
 const PORT = Number(process.env.PORT) || 3000;
 const FRONTEND = path.resolve(__dirname, '..', 'Frontend');
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const PAGINA_INICIAL = '/HTML/tela-princ.html';
 
 /* ---------- administrador inicial ---------- */
@@ -30,7 +32,8 @@ async function garantirAdmin() {
   let senha = process.env.ADMIN_SENHA, gerada = false;
   if (!senha) { senha = crypto.randomBytes(6).toString('base64url'); gerada = true; }
   try {
-    await criarUsuario({ usuario, email, senha, papel: 'admin' });
+    const adm = await criarUsuario({ usuario, email, senha, papel: 'admin' });
+    await n3.ensureProfile(adm.id, 'Administrador').catch(() => {});
     console.log('\n🔐 Usuário ADM criado:');
     console.log('   e-mail: ' + email);
     console.log('   senha : ' + senha + (gerada ? '   (gerada agora — anote! não será mostrada de novo)' : ''));
@@ -131,6 +134,7 @@ rota('GET', '/api/saude', () => ({ ok: true }));
 rota('POST', '/api/cadastro', async (req) => {
   limitar('cad:' + ipDe(req), 15, 15 * 60000);
   const user = await cadastrar(validarNovoUsuario(await lerCorpo(req)), 'usuario');
+  await n3.ensureProfile(user.id, 'Operador').catch(() => {});
   return { status: 201, corpo: { usuario: publico(user), token: await criarSessao(user.id) } };
 });
 
@@ -149,8 +153,24 @@ rota('POST', '/api/login', async (req) => {
   limitar('login:' + ipDe(req), 15, 15 * 60000);
   const b = await lerCorpo(req);
   const email = String(b.email || '').trim().toLowerCase();
+  const bloqueado = await n3.isLoginLocked(email).catch((e) => {
+    console.warn('Bloqueio N3 indisponível (migration aplicada?):', e.message);
+    return false;
+  });
+  if (bloqueado) throw new ErroHttp(423, 'Conta temporariamente bloqueada. Tente novamente mais tarde.');
   const u = await banco.porEmail(email);
-  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  if (!u || !confereSenha(String(b.senha || ''), u.senha_hash)) {
+    await n3.loginAttempt(email, false, req).catch((e) => console.warn('Auditoria N3 indisponível:', e.message));
+    await n3.recordLogin(u?.id || null, false, req).catch((e) => console.warn('Auditoria N3 indisponível:', e.message));
+    throw new ErroHttp(401, 'E-mail ou senha incorretos.');
+  }
+  // Migração transparente: hash legado (scrypt) vira bcrypt neste login.
+  if (banco.precisaAtualizarHash(u.senha_hash)) {
+    await banco.atualizarHashSenha(u.id, String(b.senha || '')).catch((e) =>
+      console.warn('Não foi possível migrar o hash para bcrypt:', e.message));
+  }
+  await n3.loginAttempt(email, true, req).catch((e) => console.warn('Auditoria N3 indisponível:', e.message));
+  await n3.recordLogin(u.id, true, req).catch((e) => console.warn('Auditoria N3 indisponível:', e.message));
   return { usuario: publico(u), token: await criarSessao(u.id) };
 });
 
@@ -278,10 +298,16 @@ rota('DELETE', '/api/admin/pontuacoes', async (req) => {
 });
 
 async function tratarApi(req, res, url) {
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
+  const cors = { 'Access-Control-Allow-Origin': CORS_ORIGIN, 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
   Object.entries(cors).forEach(([k, v]) => res.setHeader(k, v));
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
+    const n3Result = await n3.handle(req, url);
+    if (n3Result) {
+      if (n3Result.headers) Object.entries(n3Result.headers).forEach(([k,v]) => res.setHeader(k,v));
+      if (typeof n3Result.body === 'string') { res.writeHead(n3Result.status || 200); return res.end(n3Result.body); }
+      return responder(res, n3Result.status || 200, n3Result.body);
+    }
     for (const r of rotas) {
       const m = r.re.exec(url.pathname);
       if (m && r.metodo === req.method) {
