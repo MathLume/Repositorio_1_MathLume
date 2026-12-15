@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   id          VARCHAR(16)  PRIMARY KEY,
   usuario     VARCHAR(24)  NOT NULL,
   email       VARCHAR(120) NOT NULL,
-  senha_hash  TEXT         NOT NULL,                -- scrypt + sal (nunca a senha em texto)
+  senha_hash  TEXT         NOT NULL,                -- bcrypt (legado scrypt aceito e migrado no login)
   papel       VARCHAR(10)  NOT NULL DEFAULT 'usuario' CHECK (papel IN ('usuario', 'admin')),
   criado_em   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );

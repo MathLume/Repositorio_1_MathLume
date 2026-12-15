@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const bcrypt = require('bcryptjs');
 
 const URL_BANCO = process.env.DATABASE_URL;
 if (!URL_BANCO) {
@@ -46,18 +47,36 @@ async function iniciar() {
 }
 const fechar = () => pool.end();
 
-/* ---------- senhas (scrypt + sal, nativo do Node) ---------- */
+/* ---------- senhas (bcrypt, RF1 da N3) ----------
+   Senhas novas usam bcrypt (custo 12, sal embutido no hash).
+   Hashes antigos em scrypt ("sal:hash") continuam sendo aceitos na
+   verificação e são migrados para bcrypt no próximo login com sucesso
+   (ver precisaAtualizarHash + atualizarHashSenha, chamados no /api/login).
+   Nunca guardamos a senha em texto puro. */
 function hashSenha(senha) {
-  const sal = crypto.randomBytes(16).toString('hex');
-  const h = crypto.scryptSync(senha, sal, 64).toString('hex');
-  return sal + ':' + h;
+  return bcrypt.hashSync(String(senha), 12);
+}
+function ehBcrypt(guardado) {
+  return /^\$2[aby]\$/.test(String(guardado || ''));
+}
+function precisaAtualizarHash(guardado) {
+  return !ehBcrypt(guardado);
 }
 function confereSenha(senha, guardado) {
-  const [sal, h] = String(guardado).split(':');
+  if (ehBcrypt(guardado)) {
+    try { return bcrypt.compareSync(String(senha), String(guardado)); }
+    catch { return false; }
+  }
+  // Formato legado scrypt: "salHex:hashHex".
+  const [sal, h] = String(guardado || '').split(':');
   if (!sal || !h) return false;
-  const calc = crypto.scryptSync(senha, sal, 64);
+  const calc = crypto.scryptSync(String(senha), sal, 64);
   const orig = Buffer.from(h, 'hex');
   return orig.length === calc.length && crypto.timingSafeEqual(orig, calc);
+}
+async function atualizarHashSenha(usuarioId, senha) {
+  await pool.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2',
+    [hashSenha(senha), usuarioId]);
 }
 
 /* ---------- usuários ---------- */
@@ -313,6 +332,8 @@ module.exports = {
   pool,
   hashSenha,
   confereSenha,
+  precisaAtualizarHash,
+  atualizarHashSenha,
   ErroUnico,
   porEmail,
   porUsuario,
