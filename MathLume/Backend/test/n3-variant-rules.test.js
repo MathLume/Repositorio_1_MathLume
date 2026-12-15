@@ -1,0 +1,14 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {shouldLockAccount,isResetTokenValid,nextVersionNumber}=require('../n3-variant-rules');
+test('RF-V A: quatro falhas não bloqueiam',()=>assert.equal(shouldLockAccount(4,10),false));
+test('RF-V A: quinta falha dentro de dez minutos bloqueia',()=>assert.equal(shouldLockAccount(5,10),true));
+test('RF-V A: cinco falhas fora da janela não bloqueiam',()=>assert.equal(shouldLockAccount(5,11),false));
+test('RF-V B: token válido e não usado é aceito',()=>assert.equal(isResetTokenValid(Date.now()+60000,null),true));
+test('RF-V B: token expirado é rejeitado',()=>assert.equal(isResetTokenValid(Date.now()-1,null),false));
+test('RF-V B: token usado é rejeitado',()=>assert.equal(isResetTokenValid(Date.now()+60000,new Date()),false));
+test('RF-V B: token que expira exatamente agora é rejeitado',()=>assert.equal(isResetTokenValid(Date.now(),null),false));
+test('RF-V C: primeira versão é 1',()=>assert.equal(nextVersionNumber(0),1));
+test('RF-V C: nova alteração incrementa a versão',()=>assert.equal(nextVersionNumber(4),5));
+test('RF-V C: versão atual inválida é rejeitada',()=>assert.throws(()=>nextVersionNumber(-1)));
